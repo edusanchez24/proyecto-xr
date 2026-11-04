@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://features/vr/interaction/vr_socket.gd" id="14_vjail"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_door.tscn" id="15_m2750"]
 [ext_resource type="Script" path="res://features/vr/interaction/vr_door.gd" id="16_ocgrk"]
+[ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/electrical_station.tscn" id="17_electrical"]
 
 [sub_resource type="Environment" id="Environment_f43qb"]
 background_mode = 1
@@ -538,6 +539,9 @@ modulate = Color(0.85, 0.94, 1, 1)
 text = "05 · PUERTA"
 font_size = 36
 outline_size = 6
+
+[node name="ElectricalStation" parent="Stations" unique_name_in_owner=true instance=ExtResource("17_electrical")]
+position = Vector3(-5.4, 1.1, 0)
 
 [node name="TeleportPlatform" type="StaticBody3D" parent="Stations" unique_id=2128421187 groups=["vr_teleportable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.2, -1.5)

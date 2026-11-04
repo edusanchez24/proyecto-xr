@@ -17,13 +17,13 @@ Las skills locales se encuentran en `.agents/skills/`, dentro de la raíz del pr
 El ejecutable de Godot indicado para este equipo está en:
 
 ```text
-C:\Users\sebas\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe
+X:\godot\Godot_v4.7.2-stable_win64.exe
 ```
 
 Usar esta ruta explícita al ejecutar Godot; no asumir que está disponible en el `PATH`. Para abrir el proyecto desde PowerShell:
 
 ```powershell
-& "C:\Users\sebas\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --editor --path "C:\Users\sebas\Documents\proyecto-xr"
+& "X:\godot\Godot_v4.7.2-stable_win64.exe" --editor --path "C:\Users\sistemas\Documents\GitHub\proyecto-xr"
 ```
 
 ## Estándares de la plantilla VR

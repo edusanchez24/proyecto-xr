@@ -18,7 +18,7 @@ Desde PowerShell, en la raíz:
 .\tools\vr.ps1 -Mode Verify
 ```
 
-El helper acepta `-GodotPath` o `GODOT_PATH`. La instalación local está en una **carpeta** llamada `C:\Users\sebas\Downloads\Godot_v4.7.2-stable_win64.exe`; dentro están los ejecutables normal y `_console.exe`.
+El helper acepta `-GodotPath` o `GODOT_PATH`. La instalación local está en `X:\godot`; allí están los ejecutables normal y `_console.exe`.
 
 ## Controles
 
@@ -46,6 +46,7 @@ Estaciones identificadas y panel de progreso:
 - Encaje de la llave verde: soltarla en el aro bloquea el objeto y abre la puerta; retirarla cierra la puerta.
 - Suelo, rampa y plataforma para locomoción. Arco y marcador de teletransporte: verde válido, rojo bloqueado.
 - Reinicio de objetos, jugador, puerta, encaje y progreso sin recargar la escena.
+- Estación eléctrica LOTO: desenergización del MCCB, medición de 0.0 V AC con multímetro, colocación del candado y panel VFD básico de frecuencia/marcha; los intentos inseguros generan retroalimentación crítica.
 
 ## Organización
 
@@ -54,7 +55,7 @@ features/vr/
   player/       jugador, configuración, entrada, movimiento y confort
   hands/        manos, detección, agarre y feedback
   locomotion/   teletransporte y validación de destino
-  interaction/  objetos, botones, linterna, palanca, encaje y puerta
+  interaction/  objetos, botones, linterna, palanca, encaje, puerta y estación eléctrica LOTO
   session/      ciclo de vida OpenXR y límite físico
 examples/interaction_lab/  sala y conexiones entre estaciones
 tools/                    ejecución, generación y verificación

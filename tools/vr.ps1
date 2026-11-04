@@ -2,7 +2,7 @@
 param(
     [ValidateSet('Desktop', 'XR', 'Verify', 'Rebuild')]
     [string]$Mode = 'Desktop',
-    [string]$GodotPath = 'C:\Users\sebas\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe',
+    [string]$GodotPath = 'X:\godot\Godot_v4.7.2-stable_win64_console.exe',
     [switch]$Compatibility
 )
 $ErrorActionPreference = 'Stop'

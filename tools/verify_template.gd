@@ -29,6 +29,19 @@ func run_checks() -> void:
 	check(player.left_hand.grip.pose == &"grip" and player.right_hand.aim.pose == &"aim", "Separate grip and aim poses")
 	var key := lab.get_node("Stations/Key") as VRGrabbable
 	check(key.color.g > key.color.r, "Key color must survive scene serialization")
+	var electrical := lab.get_node("Stations/ElectricalStation/ElectricalController") as ElectricalSystemController
+	var mccb := electrical.get_parent().get_node("MCCB") as VRLever
+	var voltage_source := electrical.get_parent().get_node("VoltageSource") as Area3D
+	check(electrical.is_main_power_on and is_equal_approx(float(voltage_source.get_meta(&"active_voltage", 0.0)), 220.0), "Electrical station starts energized")
+	mccb.set_value(0.0)
+	await frames(2)
+	check(not electrical.is_main_power_on and is_zero_approx(float(voltage_source.get_meta(&"active_voltage", 220.0))), "MCCB must remove voltage from the test point")
+	var vfd := electrical.get_parent().get_node("VFDController") as VFDController
+	vfd.set_frequency(30.0)
+	check(is_equal_approx(vfd.frequency_hz, 30.0), "VFD frequency control")
+	electrical.reset_system()
+	vfd.reset_vfd()
+	await frames(2)
 	# Inject actual XRServer trackers using the names produced by the OpenXR runtime.
 	var left_tracker := XRControllerTracker.new()
 	left_tracker.name = &"left_hand"
