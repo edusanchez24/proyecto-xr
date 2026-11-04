@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://lo6oqqwia0cj"]
 
 [ext_resource type="PackedScene" path="res://examples/interaction_lab/interaction_lab.tscn" id="1"]
+[ext_resource type="Script" uid="uid://crq6ag42ogido" path="res://scripts/xr_main.gd" id="1_1fyq6"]
+[ext_resource type="PackedScene" uid="uid://cahmjuosb117k" path="res://scenes/grabbable_cube.tscn" id="2_3carf"]
+[ext_resource type="Script" uid="uid://gtcq8cujq7bv" path="res://scripts/xr_hand.gd" id="2_qwytd"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1fyq6"]
 resource_local_to_scene = true
@@ -32,6 +35,12 @@ resource_local_to_scene = true
 albedo_color = Color(0.2, 0.28, 0.35, 1)
 roughness = 0.8
 
+[node name="LeftController" type="XRController3D" parent="XROrigin3D" unique_id=1074629117 node_paths=PackedStringArray("raycast")]
+tracker = &"/user/hand_tracker/left"
+script = ExtResource("2_qwytd")
+grab_action = &"grab_left"
+raycast = NodePath("RayCast3D")
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sg4qo"]
 resource_local_to_scene = true
 albedo_color = Color(0.1, 0.2, 0.3, 1)
@@ -41,6 +50,12 @@ roughness = 0.8
 resource_local_to_scene = true
 albedo_color = Color(0.2, 0.28, 0.35, 1)
 roughness = 0.8
+
+[node name="RightController" type="XRController3D" parent="XROrigin3D" unique_id=2060222320 node_paths=PackedStringArray("raycast")]
+tracker = &"/user/hand_tracker/right"
+script = ExtResource("2_qwytd")
+grab_action = &"grab_right"
+raycast = NodePath("RayCast3D")
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w05pi"]
 resource_local_to_scene = true
