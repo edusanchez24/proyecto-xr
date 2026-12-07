@@ -18,6 +18,10 @@ func frames(count: int = 3) -> void:
 
 func run_checks() -> void:
 	lab = load("res://examples/interaction_lab/interaction_lab.tscn").instantiate()
+	var desktop_controller := lab.get_node("Stations/ElectricalStation/DesktopFPSPlayer") as DesktopFPSController
+	check(desktop_controller != null, "Electrical station must include the desktop FPS controller")
+	if desktop_controller != null:
+		desktop_controller.enabled = false
 	root.add_child(lab)
 	current_scene = lab
 	player = lab.get_node("VRPlayer") as VRPlayer
@@ -33,12 +37,27 @@ func run_checks() -> void:
 	var mccb := electrical.get_parent().get_node("MCCB") as VRLever
 	var voltage_source := electrical.get_parent().get_node("VoltageSource") as Area3D
 	check(electrical.is_main_power_on and is_equal_approx(float(voltage_source.get_meta(&"active_voltage", 0.0)), 220.0), "Electrical station starts energized")
-	mccb.set_value(0.0)
+	mccb.use(player.right_hand.hold_point)
 	await frames(2)
-	check(not electrical.is_main_power_on and is_zero_approx(float(voltage_source.get_meta(&"active_voltage", 220.0))), "MCCB must remove voltage from the test point")
+	check(not electrical.is_main_power_on and is_zero_approx(float(voltage_source.get_meta(&"active_voltage", 220.0))), "MCCB interaction must remove voltage from the test point")
 	var vfd := electrical.get_parent().get_node("VFDController") as VFDController
 	vfd.set_frequency(30.0)
 	check(is_equal_approx(vfd.frequency_hz, 30.0), "VFD frequency control")
+	var meter := electrical.get_parent().get_node("Multimeter") as Multimeter
+	var ground_point := electrical.get_parent().get_node("GroundPoint") as Area3D
+	meter.set_desktop_probe_targets(voltage_source, ground_point)
+	check(is_zero_approx(meter.get_reading()), "Desktop probes must read the live de-energized circuit")
+	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.CONTINUITY, "Multimeter mode cycle")
+	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.OFF, "Multimeter OFF mode")
+	meter.cycle_mode()
+	meter.clear_desktop_probe_targets()
+	var vfd_reset := electrical.get_parent().get_node("VFDPanel/Reset") as VRButton
+	(electrical.get_parent().get_node("VFDPanel/Run") as VRButton).use(player.right_hand.hold_point)
+	check(vfd.running, "VFD run/stop button")
+	vfd_reset.use(player.right_hand.hold_point)
+	check(is_zero_approx(vfd.frequency_hz) and not vfd.running, "VFD reset button")
 	electrical.reset_system()
 	vfd.reset_vfd()
 	await frames(2)

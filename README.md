@@ -25,14 +25,15 @@ El helper acepta `-GodotPath` o `GODOT_PATH`. La instalación local está en `X:
 | Acción | Quest / Touch | Escritorio |
 | --- | --- | --- |
 | Caminar | Stick izquierdo | WASD |
-| Giro por pasos | Stick derecho horizontal | Q / E |
-| Teletransportar | Mantener A, apuntar con mano derecha, soltar | Mantener T, apuntar con ratón, soltar |
-| Tomar / mantener / soltar | Grip de cada mano | Mantener / soltar F (izquierda) o G (derecha) |
-| Usar / pulsar | Gatillo de cada mano | Clic izquierdo (mano derecha), clic derecho (mano izquierda) |
+| Correr | — | Shift |
+| Giro / mirar | Stick derecho horizontal | Ratón |
+| Tomar / soltar / usar | Grip y gatillo | Clic izquierdo |
+| Modo multímetro / colocar candado LOTO | — | E mientras sostienes el objeto |
+| Medir con el multímetro | Acercar las puntas | Clic derecho o F mientras lo sostienes |
 | Mirar / agacharse | Movimiento físico del visor | Ratón para mirar |
 | Liberar / capturar ratón | — | Esc |
 
-Activa **Movimiento libre** en el panel para caminar con el stick o WASD. Por defecto se usa teletransporte y giro de 30°. El panel permite modo sentado, abrir / cerrar puerta y reiniciar. El modo sentado añade altura configurable al origen sin sobrescribir la pose del visor.
+En PC se inicia en primera persona frente a la estación eléctrica, con movimiento WASD y colisiones. En VR se mantienen el teletransporte, el giro por pasos y las interacciones con mandos; el modo sentado añade altura configurable al origen sin sobrescribir la pose del visor.
 
 ## Laboratorio de ejemplo
 

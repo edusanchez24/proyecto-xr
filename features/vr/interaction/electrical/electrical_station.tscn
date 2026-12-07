@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_lever.tscn" id="4_lever"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_grabbable.tscn" id="5_grabbable"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_button.tscn" id="7_button"]
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/desktop_fps_controller.gd" id="8_desktop_fps"]
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
 resource_local_to_scene = true
@@ -97,6 +98,10 @@ size = Vector3(1.0, 0.8, 0.08)
 
 [sub_resource type="BoxShape3D" id="VFDShape"]
 size = Vector3(1.0, 0.8, 0.08)
+
+[sub_resource type="CapsuleShape3D" id="DesktopPlayerShape"]
+radius = 0.24
+height = 1.7
 
 [node name="ElectricalStation" type="Node3D"]
 
@@ -194,15 +199,20 @@ position = Vector3(0.3, -0.5, 0.12)
 caption = "-"
 
 [node name="Run" parent="VFDPanel" instance=ExtResource("7_button")]
-position = Vector3(0, -0.78, 0.12)
+position = Vector3(-0.3, -0.78, 0.12)
 caption = "RUN / STOP"
 toggle = true
+
+[node name="Reset" parent="VFDPanel" instance=ExtResource("7_button")]
+position = Vector3(0.3, -0.78, 0.12)
+caption = "RESET"
 
 [node name="VFDController" type="Node3D" parent="."]
 script = ExtResource("6_vfd")
 increase_button = NodePath("../VFDPanel/Increase")
 decrease_button = NodePath("../VFDPanel/Decrease")
 run_button = NodePath("../VFDPanel/Run")
+reset_button = NodePath("../VFDPanel/Reset")
 display_label = NodePath("../VFDPanel/Display")
 
 [node name="LOTOReceiver" type="Area3D" parent="."]
@@ -287,3 +297,26 @@ modulate = Color(0.9, 0.95, 1, 1)
 text = "LOTO 1/3"
 font_size = 32
 outline_size = 6
+
+[node name="DesktopFPSPlayer" type="CharacterBody3D" parent="."]
+position = Vector3(0, -1.1, 2.4)
+collision_layer = 4
+collision_mask = 1
+floor_snap_length = 0.2
+script = ExtResource("8_desktop_fps")
+
+[node name="CollisionShape" type="CollisionShape3D" parent="DesktopFPSPlayer"]
+position = Vector3(0, 0.85, 0)
+shape = SubResource("DesktopPlayerShape")
+
+[node name="Camera3D" type="Camera3D" parent="DesktopFPSPlayer"]
+position = Vector3(0, 1.65, 0)
+current = false
+
+[node name="RayCast3D" type="RayCast3D" parent="DesktopFPSPlayer/Camera3D"]
+target_position = Vector3(0, 0, -4)
+collision_mask = 59
+collide_with_areas = true
+
+[node name="HoldAnchor" type="Marker3D" parent="DesktopFPSPlayer/Camera3D"]
+position = Vector3(0.3, -0.25, -0.65)

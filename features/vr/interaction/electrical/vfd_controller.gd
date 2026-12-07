@@ -7,6 +7,7 @@ signal running_changed(running: bool)
 @export var increase_button: VRButton
 @export var decrease_button: VRButton
 @export var run_button: VRButton
+@export var reset_button: VRButton
 @export var display_label: Label3D
 @export_range(1.0, 120.0) var maximum_frequency_hz: float = 60.0
 @export_range(0.5, 20.0) var frequency_step_hz: float = 5.0
@@ -21,6 +22,8 @@ func _ready() -> void:
 		decrease_button.activated.connect(_decrease_frequency)
 	if run_button != null:
 		run_button.activated.connect(_toggle_running)
+	if reset_button != null:
+		reset_button.activated.connect(reset_vfd)
 	_update_display()
 
 func _increase_frequency() -> void:

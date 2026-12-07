@@ -17,6 +17,7 @@ var _rejecting_mccb: bool = false
 func _ready() -> void:
 	if mccb_hinge != null:
 		mccb_hinge.value_changed.connect(_on_mccb_changed)
+		mccb_hinge.set_value(1.0)
 	if loto_receiver != null:
 		loto_receiver.body_exited.connect(_on_loto_body_exited)
 	_update_voltage_points()

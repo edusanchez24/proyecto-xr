@@ -652,7 +652,7 @@ offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
 theme_override_font_sizes/font_size = 16
-text = "ESCRITORIO · WASD: caminar (activar Movimiento libre) · Ratón: mirar
-Q/E: giro por pasos · T: apuntar teletransporte, soltar para viajar
-F/G: Grip izquierdo/derecho · Clic izquierdo/derecho: usar mano derecha/izquierda
-Esc: liberar/capturar ratón · En VR: stick izquierdo, stick derecho, Grip, gatillo y A"
+text = "ESCRITORIO · WASD: caminar · Shift: correr · Ratón: mirar
+Clic izquierdo: usar, tomar o soltar · E: modo del multímetro / colocar LOTO
+Clic derecho o F: medir con el multímetro · Esc: liberar/capturar ratón
+En VR: stick izquierdo, stick derecho, Grip, gatillo y A"
