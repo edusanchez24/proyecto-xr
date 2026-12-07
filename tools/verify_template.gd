@@ -34,9 +34,25 @@ func run_checks() -> void:
 	var key := lab.get_node("Stations/Key") as VRGrabbable
 	check(key.color.g > key.color.r, "Key color must survive scene serialization")
 	var electrical := lab.get_node("Stations/ElectricalStation/ElectricalController") as ElectricalSystemController
-	var mccb := electrical.get_parent().get_node("MCCB") as VRLever
+	var station := electrical.get_parent()
+	var mccb := station.get_node("MCCB") as ElectricalBreaker
+	var q1 := station.get_node("Q1") as ElectricalBreaker
+	var q2 := station.get_node("Q2") as ElectricalBreaker
+	var q3 := station.get_node("Q3") as ElectricalBreaker
+	var cabinet_door := station.get_node("CabinetDoor") as ElectricalCabinetDoor
+	var loto_lock := station.get_node("LOTOLock") as VRGrabbable
 	var voltage_source := electrical.get_parent().get_node("VoltageSource") as Area3D
 	check(electrical.is_main_power_on and is_equal_approx(float(voltage_source.get_meta(&"active_voltage", 0.0)), 220.0), "Electrical station starts energized")
+	check(
+		q1.state == ElectricalBreaker.State.ON
+		and q2.state == ElectricalBreaker.State.ON
+		and q3.state == ElectricalBreaker.State.ON,
+		"Q1, Q2 and Q3 start in the available state"
+	)
+	check(station.has_node("WorkshopTablet") and station.has_node("WorkshopTable"), "3D training tablet and workbench are generated")
+	cabinet_door.toggle_open()
+	check(cabinet_door.opened, "Electrical cabinet door opens through its hinge controller")
+	cabinet_door.toggle_open()
 	mccb.use(player.right_hand.hold_point)
 	await frames(2)
 	check(not electrical.is_main_power_on and is_zero_approx(float(voltage_source.get_meta(&"active_voltage", 220.0))), "MCCB interaction must remove voltage from the test point")
@@ -48,18 +64,44 @@ func run_checks() -> void:
 	meter.set_desktop_probe_targets(voltage_source, ground_point)
 	check(is_zero_approx(meter.get_reading()), "Desktop probes must read the live de-energized circuit")
 	meter.cycle_mode()
-	check(meter.mode == Multimeter.Mode.CONTINUITY, "Multimeter mode cycle")
+	check(meter.mode == Multimeter.Mode.AC_VOLTAGE, "Multimeter selects AC voltage after OFF")
+	check(is_zero_approx(meter.get_reading()), "Multimeter reads 0 V after the MCCB is opened")
 	meter.cycle_mode()
-	check(meter.mode == Multimeter.Mode.OFF, "Multimeter OFF mode")
+	check(meter.mode == Multimeter.Mode.CONTINUITY, "Multimeter continuity mode")
 	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.OFF, "Multimeter cycles back to OFF")
 	meter.clear_desktop_probe_targets()
+	electrical.reset_system()
+	vfd.reset_vfd()
+	vfd.set_frequency(30.0)
+	check(electrical.can_start_vfd(), "VFD startup interlock is satisfied after all breakers are restored")
 	var vfd_reset := electrical.get_parent().get_node("VFDPanel/Reset") as VRButton
 	(electrical.get_parent().get_node("VFDPanel/Run") as VRButton).use(player.right_hand.hold_point)
 	check(vfd.running, "VFD run/stop button")
+	(electrical.get_parent().get_node("VFDPanel/Stop") as VRButton).use(player.right_hand.hold_point)
+	check(not vfd.running, "Separate VFD stop button")
 	vfd_reset.use(player.right_hand.hold_point)
 	check(is_zero_approx(vfd.frequency_hz) and not vfd.running, "VFD reset button")
+	await frames(30)
 	electrical.reset_system()
 	vfd.reset_vfd()
+	electrical.activate_f002()
+	check(q3.state == ElectricalBreaker.State.TRIP, "F002 trips Q3")
+	mccb.use(player.right_hand.hold_point)
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(voltage_source, ground_point)
+	check(electrical.f002_step == ElectricalSystemController.F002Step.APPLY_LOTO, "F002 requires zero-voltage verification")
+	electrical._apply_loto()
+	check(electrical.is_loto_locked and electrical.f002_step == ElectricalSystemController.F002Step.REARM_Q3, "F002 accepts LOTO only after isolation and zero volts")
+	q3.use(player.right_hand.hold_point)
+	check(q3.state == ElectricalBreaker.State.ON, "F002 rearms Q3 only while locked out")
+	electrical._on_loto_body_exited(loto_lock)
+	mccb.use(player.right_hand.hold_point)
+	check(electrical.f002_step == ElectricalSystemController.F002Step.RESET_VFD, "F002 requires safe re-energization before VFD reset")
+	vfd_reset.use(player.right_hand.hold_point)
+	check(not electrical.f002_active and not vfd.fault_active, "F002 clears after the VFD reset")
+	loto_lock.reset_object()
+	meter.clear_desktop_probe_targets()
 	await frames(2)
 	# Inject actual XRServer trackers using the names produced by the OpenXR runtime.
 	var left_tracker := XRControllerTracker.new()
@@ -221,6 +263,18 @@ func run_checks() -> void:
 		instance.queue_free()
 		await process_frame
 	lab.queue_free()
+	await process_frame
+	var desktop_station := (load("res://features/vr/interaction/electrical/electrical_station.tscn") as PackedScene).instantiate() as Node3D
+	desktop_station.position.y = 1.1
+	root.add_child(desktop_station)
+	current_scene = desktop_station
+	await frames(3)
+	var desktop_player := desktop_station.get_node("DesktopFPSPlayer") as DesktopFPSController
+	var desktop_camera := desktop_player.get_node("Camera3D") as Camera3D
+	check(desktop_camera.current, "Desktop station selects its FPS camera without OpenXR")
+	check(absf(desktop_camera.global_position.y - 1.65) < 0.05, "Desktop FPS camera starts at eye height")
+	check(absf(desktop_player.global_position.z - 1.2) < 0.01, "Desktop FPS player spawns in front of the cabinet")
+	desktop_station.queue_free()
 	await process_frame
 	if failures.is_empty():
 		print("PASS: VR template integration checks")

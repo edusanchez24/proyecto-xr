@@ -1,6 +1,6 @@
 # Validación manual · Quest 3
 
-Las comprobaciones de PC pasaron en Godot 4.7.2. Esta lista queda pendiente de ejecutar con el APK en Quest 3; registra fecha, versión, frecuencia y resultados al probar.
+La validación de escritorio y la exportación Android/OpenXR quedan pendientes de ejecutar con Godot 4.7.2 disponible. En esta revisión no se encontró el ejecutable configurado en `X:\godot` ni en `PATH`; no se deben dar por aprobadas la compilación, la exportación ni las pruebas en Quest hasta registrar sus resultados.
 
 | Prueba | Resultado esperado |
 | --- | --- |

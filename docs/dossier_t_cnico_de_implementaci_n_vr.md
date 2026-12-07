@@ -1,5 +1,5 @@
 # DOSSIER TÉCNICO DE IMPLEMENTACIÓN: SIMULADOR DE TABLERO ELÉCTRICO VR
-**Motor Target:** Godot Engine 4.7 (OpenXR / Godot XR Tools)  
+**Motor Target:** Godot Engine 4.7 (OpenXR / componentes VR propios del proyecto)
 **Dispositivo Target:** Meta Quest 3S (Standalone Android / Link)  
 **Repositorio Base:** `https://github.com/soyelseba/proyecto-xr.git`  
 **Contexto de Aplicación:** Simulación didáctica de procedimientos de seguridad eléctrica (LOTO) y maniobra en gabinete de distribución de baja tensión y VFD.
@@ -14,6 +14,31 @@ El objetivo de este proyecto es implementar una experiencia interactiva en VR do
 3. Aplicar el procedimiento **LOTO (Lockout / Tagout)** colocando un candado de seguridad en el MCCB.
 4. Manipular **disyuntores DIN (MCB)** y ajustar frecuencia en un **Variador de Frecuencia (VFD)** mediante una interfaz 2D incrustada en 3D (`SubViewport`).
 5. Recibir evaluación en tiempo real (Checklist) y retroalimentación de riesgo (arco eléctrico simulado si se comete un error crítico).
+
+### Estado de implementación en este repositorio
+
+La escena ejecutable es `examples/interaction_lab/interaction_lab.tscn`, que instancia `features/vr/interaction/electrical/electrical_station.tscn`. El proyecto usa `VRGrabbable`, `VRLever` y `VRButton` propios; XRTools no es una dependencia instalada ni se debe añadir para completar esta estación.
+
+La composición eléctrica actual es:
+
+```text
+ElectricalStation
+├── Cabinet / rieles DIN / canaletas / buses N y PE
+├── MCCB, Q1, Q2, Q3 (ElectricalBreaker sobre VRLever)
+├── VoltageSource / GroundPoint
+├── CabinetDoor (ElectricalCabinetDoor sobre AnimatableBody3D)
+├── Multimeter (Multimeter sobre VRGrabbable, LCD SubViewport y puntas)
+├── LOTOLock / LOTOReceiver
+├── VFDPanel (pantalla SubViewport y botones +, -, RUN, STOP, RESET)
+├── VFDController → Motor/RotatingAssembly
+├── ElectricalController / EvaluationManager
+├── WorkshopEnhancements → mesa y tablet 3D generadas
+└── DesktopFPSPlayer (solo escritorio; se libera si OpenXR está activo)
+```
+
+En PC, WASD mueve, Shift corre, el ratón mira, clic izquierdo interactúa, E cambia modo/aplica LOTO y F o clic derecho conecta las puntas virtuales. La posición inicial está frente al gabinete, con cámara a 1,65 m del suelo. En OpenXR el controlador de escritorio se elimina y conserva el flujo del jugador VR. El circuito modela 220 V AC fase-neutro en los bornes de prueba; la etiqueta MCCB indica la clase nominal de 380 V.
+
+La secuencia de seguridad F002 es MCCB OFF → lectura verificada de 0 V → LOTO aplicado → Q3 rearmado → LOTO retirado → MCCB ON → RESET del VFD. La salida del VFD exige MCCB y Q1–Q3 en ON; el arco eléctrico incluye luz, partículas y sonido sintetizado.
 
 ---
 
@@ -67,6 +92,8 @@ MainSimulation (Node3D)  [Script: ElectricalSystemController.gd]
 ---
 
 ## 3. SCRIPTS PRINCIPALES EN GDSCRIPT (GODOT 4.7)
+
+> Los bloques de código de esta sección documentan el diseño inicial; no son los scripts vigentes. La implementación verificable está en `features/vr/interaction/electrical/` y los componentes base en `features/vr/interaction/`.
 
 ### 3.1 Controlador del Sistema Eléctrico (`ElectricalSystemController.gd`)
 
@@ -241,15 +268,12 @@ func _update_ui() -> void:
    git clone https://github.com/soyelseba/proyecto-xr.git
    cd proyecto-xr
    ```
-2. **Importar y Verificar Godot OpenXR Vendors Plugin & XR Tools:**
-   - Asegurar que los add-ons `godot-openxr-vendors` y `godot-xr-tools` estén activados en `project.godot`.
+2. **Verificar OpenXR sin sustituir la arquitectura del proyecto:**
+   - Mantener `project.godot`, `export_presets.cfg` y `openxr_action_map.tres`; la estación usa los componentes VR propios ya incluidos.
 3. **Creación de SubViewport para VFD:**
    - Crear una escena `VFD_UI.tscn` (Control) con pantalla digital de Hz y botones de arranque.
    - Asignar `VFD_UI.tscn` dentro del `SubViewport` proyectado en el `MeshInstance3D` del panel del VFD.
 4. **Asignación de Grupos y Colisiones:**
-   - Configurar capas de colisión (`Collision Layers`):
-     - Capa 1: Escena / Estática.
-     - Capa 3: Interacciones XR (Pickables / Hinges).
-     - Capa 5: Sensores de Multímetro (`voltage_source`, `ground_point`).
+   - Conservar los bits de capa del proyecto: 1 mundo, 2 objetos agarrables, 4 jugador, 8 interactuables, 16 sockets y 32 sensores del multímetro. Los bornes se identifican con los grupos `voltage_source` y `ground_point`.
 5. **Verificación en Meta Quest 3S:**
    - Exportar como APK utilizando la plantilla de Android con la extensión OpenXR activada en las preferencias del proyecto.

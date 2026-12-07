@@ -49,6 +49,8 @@ Estaciones identificadas y panel de progreso:
 - Reinicio de objetos, jugador, puerta, encaje y progreso sin recargar la escena.
 - Estación eléctrica LOTO: desenergización del MCCB, medición de 0.0 V AC con multímetro, colocación del candado y panel VFD básico de frecuencia/marcha; los intentos inseguros generan retroalimentación crítica.
 
+La estación eléctrica incluye una puerta abatible, MCCB y disyuntores Q1–Q3, terminales de prueba, barras N/PE, contactor, piloto de disponibilidad, VFD con pantalla y mandos separados, y rotor de motor animado. La tablet 3D permite seleccionar LOTO, operación del VFD o diagnóstico F002; su checklist muestra el estado del circuito y la acción correctiva. En escritorio, el HUD muestra el objeto apuntado y las teclas; el controlador FPS se elimina si OpenXR ya está inicializado.
+
 ## Organización
 
 ```text
@@ -124,7 +126,7 @@ Referencias oficiales: [configuración XR](https://docs.godotengine.org/en/stabl
 
 ## Verificación y límites
 
-**tools/verify_template.gd** usa el motor real: entrada desktop y trackers XR simulados, dirección de sticks, poses, colisiones, compensación de cabeza, destinos inválidos, agarre mantenido y exclusivo, límites de lanzamiento, encaje y extracción, linterna, foco, reinicio y ejecución aislada de escenas. Sale con código 1 si falla una condición. La sala también se renderizó en PC.
+**tools/verify_template.gd** usa el motor real: entrada desktop y trackers XR simulados, dirección de sticks, poses, colisiones, compensación de cabeza, destinos inválidos, agarre mantenido y exclusivo, límites de lanzamiento, encaje y extracción, linterna, foco, reinicio y ejecución aislada de escenas. También comprueba estados MCCB/Q1–Q3, puerta, medición, mandos del VFD y secuencia F002. Sale con código 1 si falla una condición.
 
 Antes de distribuir, completa [docs/quest_validation.md](docs/quest_validation.md). Las pruebas automáticas no comprueban tracking físico, háptica real, confort ni rendimiento del APK. Esta base usa mandos; seguimiento de manos, avatares multijugador, escalada, inventarios y armas son extensiones específicas del producto.
 
