@@ -8,17 +8,20 @@ enum Practice { LOTO, VFD, F002 }
 const FAULT_SCENARIOS: Array[StringName] = [
 	&"f002",
 	&"f1_open",
+	&"f2_open",
 	&"l2_open",
 	&"red_lead_open"
 ]
 const FAULT_LABELS: Array[String] = [
 	"F002 · disparo de Q3",
 	"F1 abierto · pérdida de 24 V DC",
+	"F2 abierto · fuente de prueba aislada",
 	"L2 abierta · pérdida de fase",
 	"Punta roja abierta · Live-Dead-Live"
 ]
 const FAULT_INSTRUCTIONS: Dictionary[StringName, String] = {
 	&"f1_open": "Aísle MCCB, verifique 0 V y compruebe continuidad entre entrada/salida de F1.",
+	&"f2_open": "Compruebe el fusible F2 de la fuente de prueba con el circuito aislado y verifique el multímetro en una referencia conocida.",
 	&"l2_open": "Mida L1-L2, L2-L3, L1-L3 y cada fase contra N; compare las tres lecturas.",
 	&"red_lead_open": "Haga Live-Dead-Live en la fuente conocida; una punta abierta invalida la lectura."
 }
@@ -72,7 +75,7 @@ func _process(delta: float) -> void:
 func _build_tablet() -> void:
 	var table := StaticBody3D.new()
 	table.name = "WorkshopTable"
-	table.position = Vector3(2.15, -0.35, 0.5)
+	table.position = Vector3(5.0, -0.35, 0.5)
 	table.collision_layer = 1
 	table.collision_mask = 0
 	var table_mesh := BoxMesh.new()
@@ -94,7 +97,7 @@ func _build_tablet() -> void:
 
 	var tablet := Node3D.new()
 	tablet.name = "WorkshopTablet"
-	tablet.position = Vector3(2.15, 0.4, 0.5)
+	tablet.position = Vector3(5.0, 0.4, 0.5)
 	get_parent().add_child(tablet)
 	var panel := StaticBody3D.new()
 	panel.name = "TabletPanel"
@@ -349,6 +352,8 @@ func _update_tablet() -> void:
 		lines.append("SEGURIDAD: emergencia enclavada; gire el aro para rearmar 24 V DC.")
 	if electrical.f1_open:
 		lines.append("DIAGNÓSTICO: compare F1 entrada/salida en continuidad (circuito aislado).")
+	if electrical.f2_open:
+		lines.append("DIAGNÓSTICO: F2 abierto; la unidad de prueba está aislada.")
 	if electrical.phase_l2_open:
 		lines.append("DIAGNÓSTICO: compare tensiones entre fases y cada fase contra N.")
 	if meter.instrument_fault != Multimeter.InstrumentFault.NONE:

@@ -17,7 +17,7 @@ El objetivo de este proyecto es implementar una experiencia interactiva en VR do
 
 ### Estado de implementación en este repositorio
 
-La escena ejecutable es `examples/interaction_lab/interaction_lab.tscn`, que instancia `features/vr/interaction/electrical/electrical_station.tscn`. El proyecto usa `VRGrabbable`, `VRLever` y `VRButton` propios; XRTools no es una dependencia instalada ni se debe añadir para completar esta estación.
+La escena principal ejecutable es `examples/electrical_training/electrical_training.tscn`: una composición reducida con piso transitable, `VRPlayer` y `features/vr/interaction/electrical/electrical_station.tscn`. La antigua `examples/interaction_lab/interaction_lab.tscn` se conserva como laboratorio de demostración opcional. El proyecto usa `VRGrabbable`, `VRLever` y `VRButton` propios; XRTools no es una dependencia instalada ni se debe añadir para completar esta estación.
 
 La composición eléctrica actual es:
 
@@ -32,6 +32,8 @@ ElectricalStation
 ├── VFDPanel (pantalla SubViewport y botones +, -, RUN, STOP, RESET)
 ├── VFDController → Motor/RotatingAssembly
 ├── ElectricalController / EvaluationManager
+├── IndustrialPanelComponents → bay de control, PLC/HMI, protecciones, bornes X3 y sensor B1
+├── ClampMeter → instrumento tomable con lectura didáctica de corriente en L1
 ├── WorkshopEnhancements → mesa y tablet 3D generadas
 ├── EmergencyStop / EmergencyRelease → seta enclavable y rearme por giro
 └── DesktopFPSPlayer (solo escritorio; se libera si OpenXR está activo)
@@ -48,6 +50,8 @@ La tablet recorre F002, F1 abierto, L2 abierta y punta roja abierta con controle
 El motor tiene rotor visual de tres aspas, conduit de conexión y audio procedural de baja carga ligado a la frecuencia de salida. La puerta gira alrededor de un pivote animado con colisión sincronizada; no se ha validado una articulación física HingeJoint3D. La sintaxis de scripts, ejecución del proyecto y exportación Android/OpenXR deben comprobarse con Godot 4.7.2 y hardware antes de afirmar compatibilidad de runtime.
 
 La secuencia de seguridad F002 es MCCB OFF → lecturas verificadas de 0 V en L1/L2/L3 → LOTO aplicado → Q3 rearmado → LOTO retirado → MCCB ON → RESET del VFD. La salida del VFD exige MCCB y Q1–Q3 en ON; el arco eléctrico incluye luz, partículas y sonido sintetizado.
+
+El segundo compartimiento `ControlBay` agrega puerta articulada, fuente PS1 (230/24 V DC), RCD, relé supervisor de fases, F1/F2, relé térmico OL1, SR1, PLC, switch Ethernet, analizador/HMI y mandos locales. La salida AO del PLC se representa como 0–10 V proporcional a la frecuencia solicitada; la DI de marcha entrega 24 V solo cuando está habilitada y existe alimentación de control. El selector Manual/0/Auto, el estado del RCD, fallas de fusibles/fase, prueba térmica, habilitación PLC, reset SR1 y giro KM2 tienen interacción de escritorio y VR. La pinza amperimétrica es recogible y mide la corriente didáctica de un único conductor L1 mediante la mordaza; no representa un cálculo electromagnético ni sustituye una pinza real. Los terminales X1/X2 reutilizan puntos existentes y X3 añade puntos de prueba AO/DI.
 
 Las fallas didácticas amplían el diagnóstico: F1 abierto mantiene 24 V antes del fusible y elimina la alimentación protegida; L2 abierta conserva L1–L3 y hace anómalas las medidas que involucran L2; una punta roja abierta invalida la lectura y la prueba inicial Live-Dead-Live. El fusible interno de 10 A no se presenta como detectable con una prueba de tensión: en un instrumento real esa protección suele pertenecer a la entrada de corriente y debe comprobarse por separado, con el equipo desconectado.
 

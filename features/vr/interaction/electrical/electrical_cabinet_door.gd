@@ -21,7 +21,7 @@ func set_open(new_opened: bool) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	var target_angle := _closed_rotation + deg_to_rad(open_angle_degrees) * (1.0 if opened else 0.0)
+	var target_angle := _closed_rotation - deg_to_rad(open_angle_degrees) * (1.0 if opened else 0.0)
 	_tween.tween_property(self, "rotation:y", target_angle, duration).set_trans(Tween.TRANS_SINE)
 	if state_label != null:
 		state_label.text = "PUERTA ABIERTA" if opened else "PUERTA CERRADA"

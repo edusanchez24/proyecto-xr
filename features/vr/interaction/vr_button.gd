@@ -32,6 +32,11 @@ func set_active(new_active: bool) -> void:
 	var material := face.material_override as StandardMaterial3D
 	material.albedo_color = active_color if active else inactive_color
 
+func set_caption(new_caption: String) -> void:
+	caption = new_caption
+	if label != null:
+		label.text = caption
+
 func reset_state() -> void:
 	_cooldown = 0.0
 	set_active(false)

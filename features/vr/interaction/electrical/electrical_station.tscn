@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/electrical_breaker.gd" id="9_breaker"]
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/electrical_cabinet_door.gd" id="10_door"]
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/workshop_enhancements.gd" id="11_workshop"]
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/industrial_panel_components.gd" id="12_industrial_panel"]
+[ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/clamp_meter.tscn" id="13_clamp_meter"]
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
 resource_local_to_scene = true
@@ -346,7 +348,7 @@ height = 0.6
 [sub_resource type="CylinderMesh" id="MotorConduitMesh"]
 top_radius = 0.035
 bottom_radius = 0.035
-height = 0.9
+height = 1.95
 
 [sub_resource type="StandardMaterial3D" id="MotorMaterial"]
 albedo_color = Color(0.22, 0.28, 0.32, 1)
@@ -845,7 +847,7 @@ lcd_screen = NodePath("../VFDPanel/LCDScreen")
 motor_rotor = NodePath("../Motor/RotatingAssembly")
 
 [node name="Motor" type="Node3D" parent="."]
-position = Vector3(1.95, -0.62, 0.65)
+position = Vector3(3.45, -0.62, 0.65)
 
 [node name="Body" type="MeshInstance3D" parent="Motor"]
 rotation = Vector3(1.5708, 0, 0)
@@ -878,14 +880,14 @@ material_override = SubResource("RotorMaterial")
 mesh = SubResource("RotorBladeMesh")
 
 [node name="MotorLabel" type="Label3D" parent="."]
-position = Vector3(1.95, -0.2, 0.65)
+position = Vector3(3.45, -0.2, 0.65)
 pixel_size = 0.002
 text = "MOTOR TRIFÁSICO"
 font_size = 20
 outline_size = 4
 
 [node name="MotorConduit" type="MeshInstance3D" parent="."]
-position = Vector3(1.55, -0.62, 0.5)
+position = Vector3(2.5, -0.62, 0.5)
 rotation = Vector3(0, 0, 1.5708)
 material_override = SubResource("RailMaterial")
 mesh = SubResource("MotorConduitMesh")
@@ -927,7 +929,7 @@ font_size = 12
 outline_size = 2
 
 [node name="Multimeter" parent="." instance=ExtResource("5_grabbable")]
-position = Vector3(2.7, 0.05, 0.87)
+position = Vector3(4.25, 0.05, 0.87)
 collision_layer = 2
 collision_mask = 9
 script = ExtResource("2_multimeter")
@@ -1249,11 +1251,18 @@ outline_size = 4
 [node name="ElectricalController" type="Node3D" parent="." unique_name_in_owner=true]
 script = ExtResource("1_controller")
 
+[node name="IndustrialPanelComponents" type="Node3D" parent="."]
+script = ExtResource("12_industrial_panel")
+
+[node name="ClampMeter" parent="." instance=ExtResource("13_clamp_meter")]
+position = Vector3(5.35, -0.08, 0.55)
+
 [node name="WorkshopEnhancements" type="Node3D" parent="."]
 script = ExtResource("11_workshop")
 
 [node name="DesktopFPSPlayer" type="CharacterBody3D" parent="."]
-position = Vector3(0, -1.1, 1.2)
+position = Vector3(1.2, -1.1, 1.8)
+rotation = Vector3(0, 0.6, 0)
 collision_layer = 4
 collision_mask = 1
 floor_snap_length = 0.2

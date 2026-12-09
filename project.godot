@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Godot VR Template"
-run/main_scene="res://examples/interaction_lab/interaction_lab.tscn"
+run/main_scene="res://examples/electrical_training/electrical_training.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 

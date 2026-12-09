@@ -35,7 +35,12 @@ var is_main_power_on: bool = true
 var is_loto_locked: bool = false
 var emergency_stop_active: bool = false
 var f1_open: bool = false
+var f2_open: bool = false
 var phase_l2_open: bool = false
+var rcd_tripped: bool = false
+var safety_relay_reset: bool = true
+var plc_enabled: bool = false
+var control_mode: StringName = &"manual"
 var active_fault_scenario: StringName = &""
 var f002_active: bool = false
 var f002_step: F002Step = F002Step.INACTIVE
@@ -291,14 +296,22 @@ func _update_voltage_points() -> void:
 			point_voltage = voltage
 			if point.get_meta(&"phase_id", &"") == &"L2" and phase_l2_open:
 				point_voltage = 0.0
-		if point.is_in_group(&"control_24v_source"):
+		if point.is_in_group(&"plc_digital_enable"):
+			point_voltage = 24.0 if plc_enabled and _control_voltage() > 0.0 else 0.0
+		elif point.is_in_group(&"control_24v_source"):
 			point_voltage = _control_source_voltage()
 		elif point.is_in_group(&"control_24v_protected"):
 			point_voltage = _control_protected_voltage()
 		elif point.is_in_group(&"control_24v"):
 			point_voltage = _control_voltage()
 		if point.is_in_group(&"meter_proving_point"):
-			point_voltage = float(point.get_meta(&"expected_reading", 24.0))
+			point_voltage = 0.0 if f2_open else float(point.get_meta(&"expected_reading", 24.0))
+		if point.is_in_group(&"analog_0_10v"):
+			point_voltage = (
+				vfd_controller.frequency_hz / vfd_controller.maximum_frequency_hz * 10.0
+				if vfd_controller != null and _control_voltage() > 0.0
+				else 0.0
+			)
 		if point.is_in_group(&"vfd_output"):
 			point_voltage = (
 				220.0
@@ -308,6 +321,53 @@ func _update_voltage_points() -> void:
 		point.set_meta(&"active_voltage", point_voltage)
 		if point.get_meta(&"component_id", &"") == &"fuse_f1":
 			point.set_meta(&"component_open", f1_open)
+
+func register_external_test_point(point: Area3D) -> void:
+	if point == null:
+		return
+	if not _dynamic_test_points.has(point):
+		_dynamic_test_points.append(point)
+	_update_voltage_points()
+
+func refresh_voltage_points() -> void:
+	_update_voltage_points()
+
+func set_rcd_tripped(tripped: bool) -> void:
+	if rcd_tripped == tripped:
+		return
+	rcd_tripped = tripped
+	_sync_vfd_supply()
+	state_changed.emit()
+
+func set_control_mode(mode: StringName) -> void:
+	if mode != &"manual" and mode != &"off" and mode != &"auto":
+		push_error("Modo de control no válido: %s" % mode)
+		return
+	control_mode = mode
+	state_changed.emit()
+
+func set_plc_enabled(enabled: bool) -> void:
+	plc_enabled = enabled
+	_update_voltage_points()
+	state_changed.emit()
+
+func set_safety_relay_reset(reset: bool) -> void:
+	safety_relay_reset = reset and not emergency_stop_active
+	_update_voltage_points()
+	_sync_vfd_supply()
+	_sync_emergency_stop_visuals()
+	state_changed.emit()
+
+func acknowledge_hazard() -> void:
+	last_hazard = ""
+	last_corrective_action = ""
+	state_changed.emit()
+
+func get_control_voltage() -> float:
+	return _control_voltage()
+
+func get_control_source_voltage() -> float:
+	return _control_source_voltage()
 
 func _create_measurement_points() -> void:
 	var phase_l1 := get_parent().get_node_or_null("VoltageSource") as Area3D
@@ -453,8 +513,10 @@ func _sync_vfd_supply() -> void:
 	var supply_available := (
 		is_main_power_on
 		and not is_loto_locked
+		and not rcd_tripped
 		and not emergency_stop_active
 		and not f1_open
+		and safety_relay_reset
 		and _breaker_is_on(breaker_q1)
 		and _breaker_is_on(breaker_q2)
 		and _breaker_is_on(breaker_q3)
@@ -482,6 +544,8 @@ func vfd_start_block_reason() -> String:
 		reason = "Arranque bloqueado: el MCCB principal está en OFF."
 	elif emergency_stop_active:
 		reason = "Arranque bloqueado: la parada de emergencia está enclavada; gírela para desenclavar."
+	elif rcd_tripped:
+		reason = "Arranque bloqueado: el interruptor diferencial ID está disparado; investigue la fuga y rearme."
 	elif f1_open:
 		reason = "Arranque bloqueado: el fusible de control F1 está abierto; diagnostique 24 V DC."
 	elif phase_l2_open:
@@ -494,11 +558,19 @@ func vfd_start_block_reason() -> String:
 		reason = "Arranque bloqueado: compruebe que Q1, Q2 y Q3 estén en ON."
 	elif f002_active:
 		reason = "Arranque bloqueado: la falla F002 requiere una secuencia segura de rearme."
+	elif not safety_relay_reset:
+		reason = "Arranque bloqueado: el relé de seguridad SR1 no está rearmado."
+	elif control_mode == &"off":
+		reason = "Arranque bloqueado: el selector de control está en 0."
+	elif control_mode == &"auto" and not plc_enabled:
+		reason = "Arranque bloqueado: el PLC no tiene habilitada la salida digital de marcha."
 	return reason
 
 func vfd_reset_block_reason() -> String:
 	if emergency_stop_active:
 		return "Rearme bloqueado: desenclave la parada de emergencia girando el aro y restablezca el circuito de control."
+	if rcd_tripped:
+		return "Rearme bloqueado: investigue la fuga a tierra y rearme el interruptor diferencial ID."
 	if f1_open:
 		return "Rearme bloqueado: F1 está abierto; diagnostique el circuito de 24 V DC antes de rearmar."
 	if phase_l2_open:
@@ -506,8 +578,10 @@ func vfd_reset_block_reason() -> String:
 	if (
 		not is_main_power_on
 		or is_loto_locked
+		or rcd_tripped
 		or emergency_stop_active
 		or f1_open
+		or not safety_relay_reset
 		or not _breaker_is_on(breaker_q1)
 		or not _breaker_is_on(breaker_q2)
 		or not _breaker_is_on(breaker_q3)
@@ -563,6 +637,8 @@ func set_fault_scenario(scenario: StringName) -> void:
 			return
 		&"f1_open":
 			f1_open = true
+		&"f2_open":
+			f2_open = true
 		&"l2_open":
 			phase_l2_open = true
 		&"red_lead_open":
@@ -588,6 +664,7 @@ func _clear_fault_state() -> void:
 	f002_active = false
 	f002_step = F002Step.INACTIVE
 	f1_open = false
+	f2_open = false
 	phase_l2_open = false
 	_zero_voltage_verified = false
 	_verified_zero_phases.clear()
@@ -607,12 +684,13 @@ func _control_protected_voltage() -> float:
 	return _control_source_voltage() if not f1_open else 0.0
 
 func _control_voltage() -> float:
-	return _control_protected_voltage() if not emergency_stop_active else 0.0
+	return _control_protected_voltage() if not emergency_stop_active and safety_relay_reset else 0.0
 
 func _on_emergency_stop_pressed() -> void:
 	if emergency_stop_active:
 		return
 	emergency_stop_active = true
+	safety_relay_reset = false
 	_sync_emergency_stop_visuals()
 	_update_voltage_points()
 	_sync_vfd_supply()
@@ -622,6 +700,7 @@ func _on_emergency_release_turned() -> void:
 	if not emergency_stop_active:
 		return
 	emergency_stop_active = false
+	safety_relay_reset = false
 	if emergency_release_ring != null:
 		var tween := create_tween()
 		tween.tween_property(emergency_release_ring, "rotation:z", emergency_release_ring.rotation.z + TAU * 0.25, 0.25)
@@ -639,7 +718,11 @@ func _sync_emergency_stop_visuals() -> void:
 		emergency_state_label.text = (
 			"EMERGENCIA · ENCLAVADA"
 			if emergency_stop_active
-			else "EMERGENCIA · REARMADA"
+			else (
+				"EMERGENCIA LIBERADA · REARME SR1"
+				if not safety_relay_reset
+				else "EMERGENCIA · REARMADA"
+			)
 		)
 
 func trigger_hazard(reason: String, corrective_action: String = "Detenga la maniobra y siga el procedimiento seguro antes de continuar.") -> void:
@@ -713,6 +796,10 @@ func reset_system() -> void:
 	_clear_fault_state()
 	active_fault_scenario = &""
 	emergency_stop_active = false
+	rcd_tripped = false
+	safety_relay_reset = true
+	plc_enabled = false
+	control_mode = &"manual"
 	_zero_voltage_verified = false
 	_verified_zero_phases.clear()
 	is_loto_locked = false

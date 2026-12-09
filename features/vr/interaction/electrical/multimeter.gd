@@ -115,6 +115,13 @@ func cycle_mode() -> void:
 	_update_port_highlights()
 	_update_reading()
 
+func use(anchor: Node3D) -> void:
+	if held_by == anchor:
+		cycle_mode()
+
+func get_prompt() -> String:
+	return "Multímetro · Grip: tomar / gatillo: cambiar modo"
+
 func set_instrument_fault(fault: InstrumentFault) -> void:
 	instrument_fault = fault
 	_last_measurement_signature = ""
@@ -172,7 +179,11 @@ func _update_reading() -> void:
 			lcd_text = (
 				_instrument_fault_text()
 				if not instrument_operational
-				else ("%.1f V DC" % voltage if voltage_contacts_valid else "--- V DC")
+				else (
+					"PLC AO · %.2f V DC" % voltage
+					if voltage_contacts_valid and _red_source.is_in_group(&"analog_0_10v")
+					else ("%.1f V DC" % voltage if voltage_contacts_valid else "--- V DC")
+				)
 			)
 		Mode.CONTINUITY:
 			if not instrument_operational:
@@ -279,6 +290,7 @@ func _is_test_point(area: Area3D) -> bool:
 		or area.is_in_group(&"ground_point")
 		or area.is_in_group(&"continuity_point")
 		or area.is_in_group(&"meter_proving_point")
+		or area.is_in_group(&"analog_0_10v")
 	)
 
 func _continuity_voltage_present() -> bool:
@@ -292,8 +304,10 @@ func _is_voltage_pair_valid() -> bool:
 		or _red_source.is_in_group(&"meter_proving_point")
 	)
 	if mode == Mode.DC_VOLTAGE:
+		var is_control_rail := _red_source.is_in_group(&"control_24v")
+		var is_plc_analog_output := _red_source.is_in_group(&"analog_0_10v")
 		return (
-			_red_source.is_in_group(&"control_24v")
+			(is_control_rail or is_plc_analog_output)
 			and _black_ground_point.is_in_group(&"ground_point")
 		)
 	var black_is_ground := _black_ground_point.is_in_group(&"ground_point")

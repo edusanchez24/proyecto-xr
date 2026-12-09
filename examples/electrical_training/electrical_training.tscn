@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://features/vr/player/vr_player.tscn" id="1_vr_player"]
+[ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/electrical_station.tscn" id="2_electrical_station"]
+
+[sub_resource type="Environment" id="Environment_electrical_training"]
+background_mode = 1
+background_color = Color(0.035, 0.055, 0.07, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.8, 0.88, 1)
+ambient_light_energy = 0.72
+
+[sub_resource type="StandardMaterial3D" id="FloorMaterial"]
+albedo_color = Color(0.12, 0.15, 0.17, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+size = Vector3(14, 0.2, 14)
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(14, 0.2, 14)
+
+[node name="ElectricalTraining" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_electrical_training")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.75, 0.65, 0)
+light_color = Color(0.87, 0.92, 1, 1)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="." groups=["vr_teleportable"]]
+position = Vector3(0, -0.1, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Visual" type="MeshInstance3D" parent="Floor"]
+material_override = SubResource("FloorMaterial")
+mesh = SubResource("FloorMesh")
+
+[node name="CollisionShape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("FloorShape")
+
+[node name="VRPlayer" parent="." instance=ExtResource("1_vr_player")]
+unique_name_in_owner = true
+position = Vector3(0, 0.02, 2.4)
+
+[node name="ElectricalStation" parent="." instance=ExtResource("2_electrical_station")]
+position = Vector3(0, 1.1, 0)

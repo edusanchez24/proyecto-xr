@@ -1,0 +1,100 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/clamp_meter.gd" id="1_clamp"]
+
+[sub_resource type="StandardMaterial3D" id="ClampBodyMaterial"]
+resource_local_to_scene = true
+albedo_color = Color(0.055, 0.075, 0.085, 1)
+roughness = 0.62
+
+[sub_resource type="StandardMaterial3D" id="ClampJawMaterial"]
+resource_local_to_scene = true
+albedo_color = Color(0.92, 0.34, 0.035, 1)
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="ClampScreenMaterial"]
+resource_local_to_scene = true
+albedo_color = Color(0.02, 0.035, 0.03, 1)
+emission_enabled = true
+emission = Color(0.015, 0.12, 0.04, 1)
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="ClampBodyMesh"]
+size = Vector3(0.24, 0.42, 0.13)
+
+[sub_resource type="BoxMesh" id="ClampJawMesh"]
+size = Vector3(0.065, 0.22, 0.07)
+
+[sub_resource type="BoxMesh" id="ClampBridgeMesh"]
+size = Vector3(0.19, 0.055, 0.07)
+
+[sub_resource type="BoxMesh" id="ClampScreenMesh"]
+size = Vector3(0.17, 0.105, 0.012)
+
+[sub_resource type="BoxShape3D" id="ClampBodyShape"]
+size = Vector3(0.25, 0.43, 0.14)
+
+[sub_resource type="SphereShape3D" id="ClampJawSensorShape"]
+radius = 0.17
+
+[node name="ClampMeter" type="RigidBody3D"]
+collision_layer = 2
+collision_mask = 9
+script = ExtResource("1_clamp")
+display_name = "Pinza amperimétrica"
+color = Color(0.92, 0.34, 0.035, 1)
+item_id = &"clamp_meter"
+snap_to_hand = true
+reading_display = NodePath("Reading")
+jaw_left = NodePath("JawLeft")
+jaw_right = NodePath("JawRight")
+jaw_sensor = NodePath("JawSensor")
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+position = Vector3(0, -0.03, 0)
+material_override = SubResource("ClampBodyMaterial")
+mesh = SubResource("ClampBodyMesh")
+
+[node name="BodyCollision" type="CollisionShape3D" parent="."]
+shape = SubResource("ClampBodyShape")
+
+[node name="JawLeft" type="Node3D" parent="."]
+position = Vector3(-0.125, 0.25, 0)
+
+[node name="JawLeftVisual" type="MeshInstance3D" parent="JawLeft"]
+material_override = SubResource("ClampJawMaterial")
+mesh = SubResource("ClampJawMesh")
+
+[node name="JawRight" type="Node3D" parent="."]
+position = Vector3(0.125, 0.25, 0)
+
+[node name="JawRightVisual" type="MeshInstance3D" parent="JawRight"]
+material_override = SubResource("ClampJawMaterial")
+mesh = SubResource("ClampJawMesh")
+
+[node name="JawBridge" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.36, 0)
+material_override = SubResource("ClampJawMaterial")
+mesh = SubResource("ClampBridgeMesh")
+
+[node name="DisplayVisual" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.08, 0.072)
+material_override = SubResource("ClampScreenMaterial")
+mesh = SubResource("ClampScreenMesh")
+
+[node name="Reading" type="Label3D" parent="."]
+position = Vector3(0, 0.08, 0.08)
+pixel_size = 0.0007
+font_size = 16
+outline_size = 2
+text = "ABRIR"
+
+[node name="JawSensor" type="Area3D" parent="."]
+position = Vector3(0, 0.3, 0)
+collision_layer = 0
+collision_mask = 32
+monitoring = true
+
+[node name="SensorShape" type="CollisionShape3D" parent="JawSensor"]
+shape = SubResource("ClampJawSensorShape")

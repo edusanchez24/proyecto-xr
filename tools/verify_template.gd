@@ -17,6 +17,21 @@ func frames(count: int = 3) -> void:
 		await physics_frame
 
 func run_checks() -> void:
+	var training_scene := load("res://examples/electrical_training/electrical_training.tscn") as PackedScene
+	var training_preview := training_scene.instantiate()
+	check(
+		training_preview.has_node("VRPlayer")
+		and training_preview.has_node("ElectricalStation")
+		and training_preview.has_node("Floor"),
+		"Main training scene contains the station, VR player and minimal walkable environment"
+	)
+	check(
+		not training_preview.has_node("Stations")
+		and not training_preview.has_node("InteractionLab"),
+		"Main training scene excludes unrelated interaction-lab props"
+	)
+	training_preview.free()
+
 	lab = load("res://examples/interaction_lab/interaction_lab.tscn").instantiate()
 	var desktop_controller := lab.get_node("Stations/ElectricalStation/DesktopFPSPlayer") as DesktopFPSController
 	check(desktop_controller != null, "Electrical station must include the desktop FPS controller")
@@ -35,6 +50,7 @@ func run_checks() -> void:
 	check(key.color.g > key.color.r, "Key color must survive scene serialization")
 	var electrical := lab.get_node("Stations/ElectricalStation/ElectricalController") as ElectricalSystemController
 	var station := electrical.get_parent()
+	var vfd := station.get_node("VFDController") as VFDController
 	var mccb := station.get_node("MCCB") as ElectricalBreaker
 	var q1 := station.get_node("Q1") as ElectricalBreaker
 	var q2 := station.get_node("Q2") as ElectricalBreaker
@@ -58,8 +74,11 @@ func run_checks() -> void:
 	var emergency_stop := station.get_node("EmergencyStop") as VRButton
 	var emergency_release := station.get_node("EmergencyRelease") as VRButton
 	var workshop := station.get_node("WorkshopEnhancements") as WorkshopEnhancements
+	var industrial_panel := station.get_node("IndustrialPanelComponents") as IndustrialPanelComponents
+	var clamp_meter := station.get_node("ClampMeter") as ClampMeter
 	var next_fault_button := station.get_node("WorkshopTablet/NextFault") as VRButton
 	var apply_fault_button := station.get_node("WorkshopTablet/ApplyFault") as VRButton
+	var workbench := station.get_node("WorkshopTable") as StaticBody3D
 	var coil_a1 := station.get_node("ContactorCoilA1") as Area3D
 	var coil_a2 := station.get_node("ContactorCoilA2") as Area3D
 	var motor_u1 := station.get_node("MotorU1") as Area3D
@@ -74,15 +93,82 @@ func run_checks() -> void:
 		"Q1, Q2 and Q3 start in the available state"
 	)
 	check(station.has_node("WorkshopTablet") and station.has_node("WorkshopTable"), "3D training tablet and workbench are generated")
+	check(
+		industrial_panel.control_bay_door != null
+		and industrial_panel.get_node_or_null("Control_f1") is VRButton
+		and industrial_panel.get_node_or_null("Control_safety_reset") is VRButton
+		and station.has_node("PLC_AO_0_10V")
+		and station.has_node("PLC_DI_Enable"),
+		"Control bay exposes its hinged door, physical controls and PLC test points"
+	)
+	industrial_panel.control_bay_door.toggle_open()
+	check(industrial_panel.control_bay_door.opened, "Control bay door opens")
+	industrial_panel.control_bay_door.toggle_open()
+	var plc_ao := station.get_node("PLC_AO_0_10V") as Area3D
+	var plc_di := station.get_node("PLC_DI_Enable") as Area3D
+	electrical.set_plc_enabled(true)
+	check(is_equal_approx(float(plc_di.get_meta(&"active_voltage", 0.0)), 24.0), "PLC enable drives the 24 V digital test point")
+	electrical.set_plc_enabled(false)
+	vfd.set_frequency(30.0)
+	meter.cycle_mode()
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(plc_ao, control_0v)
+	check(is_equal_approx(meter.get_reading(), 5.0), "PLC analog output models the 0–10 V frequency reference")
+	meter.reset_meter()
+	meter.clear_desktop_probe_targets()
+	var rcd_button := industrial_panel.get_node("Control_rcd") as VRButton
+	rcd_button.use(player.right_hand.hold_point)
+	check(electrical.rcd_tripped and not electrical.can_start_vfd(), "RCD trip blocks VFD operation")
+	await frames(20)
+	rcd_button.use(player.right_hand.hold_point)
+	check(not electrical.rcd_tripped, "RCD reset restores the protection state")
+	check(clamp_meter != null, "A clamp meter is present as a grabbable bench instrument")
+	var workbench_size := ((workbench.get_node("Visual") as MeshInstance3D).mesh as BoxMesh).size
+	var workbench_meter_position := workbench.to_local(meter.global_position)
+	check(
+		absf(workbench_meter_position.x) + 0.25 <= workbench_size.x * 0.5
+		and absf(workbench_meter_position.z) + 0.09 <= workbench_size.z * 0.5,
+		"Multimeter rests within the workbench footprint, clear of the motor"
+	)
+	var meter_collision_layer := meter.collision_layer
+	var meter_collision_mask := meter.collision_mask
+	desktop_controller._set_held_item(meter)
+	check(
+		meter.held_by == desktop_controller.hold_anchor
+		and meter.freeze
+		and meter.collision_layer == 0
+		and meter.collision_mask == 0,
+		"Desktop grab holds the multimeter steadily without hand/player collisions"
+	)
+	desktop_controller._set_held_item(null)
+	check(
+		meter.held_by == null
+		and not meter.freeze
+		and meter.collision_layer == meter_collision_layer
+		and meter.collision_mask == meter_collision_mask,
+		"Desktop drop restores the multimeter physics and interaction layers"
+	)
+	meter.reset_object()
+	await frames(2)
 	check(evaluation.current_step == EvaluationManager.Step.OPEN_DOOR, "LOTO evaluation requires opening the cabinet first")
+	var closed_door_rotation := cabinet_door.rotation.y
 	cabinet_door.toggle_open()
 	check(cabinet_door.opened, "Electrical cabinet door opens through its hinge controller")
+	check(cabinet_door.open_angle_degrees > 0.0, "Cabinet door uses a full reveal angle")
+	await frames(80)
+	check(cabinet_door.rotation.y < closed_door_rotation, "Cabinet door swings toward the operator to reveal the components")
 	check(evaluation.current_step == EvaluationManager.Step.PROVE_METER_BEFORE, "LOTO procedure first requires a meter proving check")
+	check(meter.begin_grab(player.left_hand.hold_point), "Multimeter can be picked up with a VR hand")
+	meter.use(player.left_hand.hold_point)
+	check(meter.mode == Multimeter.Mode.AC_VOLTAGE, "Trigger cycles multimeter mode while held in VR")
+	meter.end_grab(Vector3.ZERO)
+	meter.reset_meter()
 	meter.cycle_mode()
 	meter.set_desktop_probe_targets(meter_proof, meter_proof_return)
 	check(is_equal_approx(meter.get_reading(), 24.0), "The proving unit produces its known 24 V AC reading")
 	check(evaluation.current_step == EvaluationManager.Step.POWER_OFF, "A valid live check permits the isolation step")
 	cabinet_door.toggle_open()
+	await frames(80)
 	electrical._apply_loto()
 	check(electrical.last_hazard.contains("tensión activa"), "LOTO application is rejected while the circuit is energized")
 	meter.set_desktop_probe_targets(voltage_source, ground_point)
@@ -113,7 +199,6 @@ func run_checks() -> void:
 	check(evaluation.current_step == EvaluationManager.Step.MEASURE_ZERO, "Turning MCCB off advances to zero-voltage verification")
 	check(not electrical.is_main_power_on and is_zero_approx(float(voltage_source.get_meta(&"active_voltage", 220.0))), "MCCB interaction must remove voltage from the test point")
 	check(is_zero_approx(float(control_24v.get_meta(&"active_voltage", 24.0))), "Opening MCCB removes the 24 V DC control supply")
-	var vfd := electrical.get_parent().get_node("VFDController") as VFDController
 	vfd.set_frequency(30.0)
 	check(is_equal_approx(vfd.frequency_hz, 30.0), "VFD frequency control")
 	var run_button := electrical.get_parent().get_node("VFDPanel/Run") as VRButton
@@ -187,6 +272,15 @@ func run_checks() -> void:
 	check(meter.lcd_label.text.contains("OL"), "An isolated open F1 reads open circuit")
 	electrical.clear_fault_scenario()
 	electrical.reset_system()
+	electrical.set_fault_scenario(&"f2_open")
+	meter.reset_meter()
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(meter_proof, meter_proof_return)
+	check(is_zero_approx(meter.get_reading()), "An open F2 disables the meter-proving source")
+	electrical.clear_fault_scenario()
+	meter.reset_meter()
+	meter.clear_desktop_probe_targets()
+	electrical.reset_system()
 	electrical.set_fault_scenario(&"l2_open")
 	check(not electrical.can_start_vfd(), "An open L2 phase blocks VFD operation")
 	meter.reset_meter()
@@ -216,6 +310,14 @@ func run_checks() -> void:
 	vfd.set_frequency(20.0)
 	run_button.use(player.right_hand.hold_point)
 	check(vfd.running, "VFD runs before emergency-stop test")
+	await frames(30)
+	var current_conductor := station.get_node("MotorPhaseL1Conductor") as Area3D
+	check(clamp_meter.begin_grab(player.left_hand.hold_point), "Clamp meter can be picked up with a VR hand")
+	clamp_meter.set_jaws_closed(true)
+	clamp_meter.set_measurement_target(current_conductor)
+	check(clamp_meter.get_reading() > 0.0, "Closed clamp meter reads modeled current on the energized L1 conductor")
+	clamp_meter.end_grab(Vector3.ZERO)
+	clamp_meter.set_jaws_closed(false)
 	emergency_stop.use(player.right_hand.hold_point)
 	check(
 		electrical.emergency_stop_active
@@ -229,8 +331,14 @@ func run_checks() -> void:
 	emergency_release.use(player.right_hand.hold_point)
 	check(
 		not electrical.emergency_stop_active
+		and is_zero_approx(float(control_24v.get_meta(&"active_voltage", 24.0))),
+		"Turning the release ring unlatches the emergency stop but leaves SR1 open"
+	)
+	(industrial_panel.get_node("Control_safety_reset") as VRButton).use(player.right_hand.hold_point)
+	check(
+		electrical.safety_relay_reset
 		and is_equal_approx(float(control_24v.get_meta(&"active_voltage", 0.0)), 24.0),
-		"Turning the release ring restores control voltage"
+		"Resetting SR1 after release restores the control supply"
 	)
 	vfd.reset_vfd()
 	electrical.set_fault_scenario(&"red_lead_open")

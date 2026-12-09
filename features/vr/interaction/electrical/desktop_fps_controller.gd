@@ -8,7 +8,7 @@ const MOUSE_SENSITIVITY: float = 0.002
 const MAX_PITCH: float = 1.4
 const FALL_RECOVERY_DISTANCE: float = 4.0
 const INITIAL_PITCH: float = -0.3
-const INTERACTION_HINTS: String = "WASD mover · Shift correr · Clic izquierdo: puerta, protecciones, VFD, tablet y herramientas\nE: OFF → V~ AC → V DC → Ω → diodo / acoplar LOTO · T: referencia N/PE/fase/componente · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
+const INTERACTION_HINTS: String = "WASD mover · Shift correr · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
 
 @export var enabled: bool = true
 
@@ -29,6 +29,7 @@ var _proof_return_point: Area3D
 var _measurement_references: Array[Area3D] = []
 var _measurement_reference_index: int = 0
 var _pending_primary: bool = false
+var _pending_grab: bool = false
 var _pending_mode: bool = false
 var _pending_measurement: bool = false
 var _target_label: Label
@@ -116,6 +117,9 @@ func _physics_process(delta: float) -> void:
 	if _pending_primary:
 		_interact()
 		_pending_primary = false
+	if _pending_grab:
+		_grab_or_drop_aimed_item()
+		_pending_grab = false
 	if _pending_mode:
 		_change_held_item_mode()
 		_pending_mode = false
@@ -140,6 +144,9 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			KEY_E:
 				_pending_mode = true
+				get_viewport().set_input_as_handled()
+			KEY_SPACE:
+				_pending_grab = true
 				get_viewport().set_input_as_handled()
 			KEY_F:
 				_pending_measurement = true
@@ -273,11 +280,14 @@ func _update_target_label() -> void:
 	if _held_item is Multimeter:
 		var reference := _measurement_reference()
 		var reference_name := str(reference.name) if reference != null else "N/PE"
-		var meter_hint := "[E] Modo · [T] Referencia: %s · [F / Clic Der] Medir" % reference_name
+		var meter_hint := "[Espacio] Soltar · [E] Modo · [T] Referencia: %s · [F / Clic Der] Medir" % reference_name
 		prompt = meter_hint if prompt.is_empty() else prompt + "\n" + meter_hint
 	elif _held_item != null and _held_item.item_id == &"loto_lock":
-		var loto_hint := "[E] Acoplar candado en SnapZone del MCCB"
+		var loto_hint := "[Espacio] Soltar · [E] Acoplar candado en SnapZone del MCCB"
 		prompt = loto_hint if prompt.is_empty() else prompt + "\n" + loto_hint
+	elif _held_item is ClampMeter:
+		var clamp_hint := "[Espacio] Soltar · [E] Abrir/cerrar mordaza · [F / Clic Der] Medir conductor apuntado"
+		prompt = clamp_hint if prompt.is_empty() else prompt + "\n" + clamp_hint
 	_target_label.text = prompt
 	_crosshair.modulate = Color(0.25, 1.0, 0.65) if target != null else Color.WHITE
 
@@ -303,6 +313,8 @@ func _resolve_interactable(node: Node) -> Node:
 			or candidate.is_in_group(&"ground_point")
 			or candidate.is_in_group(&"continuity_point")
 			or candidate.is_in_group(&"meter_proving_point")
+			or candidate.is_in_group(&"analog_0_10v")
+			or candidate.is_in_group(&"current_carrying_conductor")
 		):
 			return candidate
 		candidate = candidate.get_parent()
@@ -310,13 +322,15 @@ func _resolve_interactable(node: Node) -> Node:
 
 func _get_target_prompt(target: Node) -> String:
 	if target == _held_item:
-		return "[Clic Izq] Soltar " + _held_item.display_name
+		return "[Espacio / Clic Izq] Soltar " + _held_item.display_name
 	if target is VRGrabbable:
-		return "[Clic Izq] Tomar " + (target as VRGrabbable).display_name
+		return "[Espacio / Clic Izq] Tomar " + (target as VRGrabbable).display_name
 	if target is VRButton:
 		return "[Clic Izq] " + (target as VRButton).caption
 	if target is ElectricalBreaker:
 		return "[Clic Izq] " + (target as ElectricalBreaker).get_prompt()
+	if target is Area3D and (target as Area3D).is_in_group(&"analog_0_10v"):
+		return "[F / Clic Der] Medir consigna analógica PLC 0–10 V" if _held_item is Multimeter else "X3 · salida analógica PLC 0–10 V"
 	if target is Area3D and (target as Area3D).is_in_group(&"voltage_source"):
 		if (target as Area3D).is_in_group(&"control_24v"):
 			return "[F / Clic Der] Medir 24 V DC contra 0 V" if _held_item is Multimeter else "+24 V DC · control Q1"
@@ -327,6 +341,12 @@ func _get_target_prompt(target: Node) -> String:
 		return "[Clic Der / F] Probar el multímetro · fuente segura 24 V AC"
 	if target is Area3D and (target as Area3D).is_in_group(&"continuity_point"):
 		return "[Clic Der / F] Probar componente: " + str(target.name)
+	if target is Area3D and (target as Area3D).is_in_group(&"current_carrying_conductor"):
+		return (
+			"[F / Clic Der] Medir corriente en %s" % str(target.get_meta(&"phase_id", &"L1"))
+			if _held_item is ClampMeter and (_held_item as ClampMeter).jaws_closed
+			else "Conductor de fase · tome la pinza y cierre las mordazas para medir"
+		)
 	if target.has_method("get_prompt"):
 		return "[Clic Izq] " + str(target.call("get_prompt"))
 	if target is VRLever:
@@ -338,12 +358,7 @@ func _get_target_prompt(target: Node) -> String:
 func _interact() -> void:
 	var target := _get_aim_target()
 	if target is VRGrabbable:
-		var item := target as VRGrabbable
-		if item == _held_item:
-			_drop_held_item()
-			return
-		_drop_held_item()
-		_begin_desktop_hold(item)
+		_set_held_item(target as VRGrabbable)
 		return
 
 	if target != null and target.has_method("toggle_open"):
@@ -358,6 +373,23 @@ func _interact() -> void:
 	if target != null and target.has_method("use"):
 		target.call("use", self)
 
+func _grab_or_drop_aimed_item() -> void:
+	if _held_item != null:
+		_set_held_item(null)
+		return
+	var target := _get_aim_target() as VRGrabbable
+	if target != null:
+		_set_held_item(target)
+
+func _set_held_item(item: VRGrabbable) -> void:
+	if is_instance_valid(_held_item):
+		if _held_item == item or item == null:
+			_drop_held_item()
+			return
+		_drop_held_item()
+	if item != null:
+		_begin_desktop_hold(item)
+
 func _drop_held_item() -> void:
 	if not is_instance_valid(_held_item):
 		_held_item = null
@@ -371,7 +403,6 @@ func _begin_desktop_hold(item: VRGrabbable) -> void:
 	if not item.begin_grab(hold_anchor):
 		return
 	_held_item = item
-	_held_was_frozen = false
 	_held_local_transform = (
 		Transform3D.IDENTITY
 		if item.snap_to_hand
@@ -398,6 +429,8 @@ func _release_held_item() -> void:
 	_held_item = null
 	if item is Multimeter:
 		(item as Multimeter).clear_desktop_probe_targets()
+	elif item is ClampMeter:
+		(item as ClampMeter).set_jaws_closed(false)
 	if item.held_by == hold_anchor:
 		item.end_grab(Vector3.ZERO)
 	_restore_desktop_item_physics(item)
@@ -411,6 +444,8 @@ func _restore_desktop_item_physics(item: VRGrabbable) -> void:
 func _change_held_item_mode() -> void:
 	if _held_item is Multimeter:
 		(_held_item as Multimeter).cycle_mode()
+	elif _held_item is ClampMeter:
+		(_held_item as ClampMeter).set_jaws_closed(not (_held_item as ClampMeter).jaws_closed)
 	elif _held_item != null and _held_item.item_id == &"loto_lock":
 		_snap_held_loto_lock()
 
@@ -430,6 +465,9 @@ func _snap_held_loto_lock() -> void:
 	_release_held_item()
 
 func _measure_with_held_multimeter() -> void:
+	if _held_item is ClampMeter:
+		(_held_item as ClampMeter).set_measurement_target(_get_aim_target())
+		return
 	if not _held_item is Multimeter:
 		return
 	var source := _get_aim_target() as Area3D
@@ -444,6 +482,8 @@ func _measure_with_held_multimeter() -> void:
 	if source != null and source.is_in_group(&"meter_proving_point"):
 		reference = _proof_return_point
 	elif source != null and source.is_in_group(&"control_24v"):
+		reference = _control_0v_point
+	elif source != null and source.is_in_group(&"analog_0_10v"):
 		reference = _control_0v_point
 	(_held_item as Multimeter).set_desktop_probe_targets(source, reference if source != null else null)
 

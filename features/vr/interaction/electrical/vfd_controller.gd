@@ -4,6 +4,7 @@ extends Node3D
 signal frequency_changed(frequency_hz: float)
 signal running_changed(running: bool)
 signal fault_reset_completed
+signal direction_changed(reversed: bool)
 
 @export var increase_button: VRButton
 @export var decrease_button: VRButton
@@ -24,6 +25,7 @@ var frequency_hz: float = 0.0
 var output_frequency_hz: float = 0.0
 var running: bool = false
 var fault_active: bool = false
+var reverse_direction: bool = false
 var _supply_available: bool = false
 var _system_controller: Node
 var _audio_player: AudioStreamPlayer3D
@@ -71,7 +73,12 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if motor_rotor != null and output_frequency_hz > 0.0:
 		# A four-pole motor turns at half the electrical frequency in revolutions per second.
-		motor_rotor.rotation.z = wrapf(motor_rotor.rotation.z + TAU * output_frequency_hz * delta / 2.0, 0.0, TAU)
+		var rotation_sign := -1.0 if reverse_direction else 1.0
+		motor_rotor.rotation.z = wrapf(
+			motor_rotor.rotation.z + rotation_sign * TAU * output_frequency_hz * delta / 2.0,
+			0.0,
+			TAU
+		)
 	_update_motor_sound()
 
 func _increase_frequency() -> void:
@@ -149,6 +156,13 @@ func set_fault_active(active: bool) -> void:
 	else:
 		_update_display()
 
+func set_reverse_direction(reversed: bool) -> void:
+	if reverse_direction == reversed:
+		return
+	reverse_direction = reversed
+	direction_changed.emit(reverse_direction)
+	_update_display()
+
 func _stop_immediately() -> void:
 	if running:
 		running = false
@@ -158,7 +172,8 @@ func _stop_immediately() -> void:
 
 func _update_display() -> void:
 	var status := "F002 · TRIP" if fault_active else ("RUN" if running or output_frequency_hz > 0.0 else "STOP")
-	var text := "VFD\n%05.1f Hz\n%s" % [output_frequency_hz, status]
+	var direction := "REV" if reverse_direction else "FWD"
+	var text := "VFD\n%05.1f Hz\n%s · %s" % [output_frequency_hz, status, direction]
 	if display_label != null:
 		display_label.text = text
 		display_label.modulate = Color(1.0, 0.2, 0.12) if fault_active else Color(0.4, 1.0, 0.55)
@@ -202,6 +217,7 @@ func reset_vfd() -> void:
 	running = false
 	output_frequency_hz = 0.0
 	fault_active = false
+	reverse_direction = false
 	frequency_changed.emit(frequency_hz)
 	running_changed.emit(false)
 	_update_display()

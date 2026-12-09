@@ -4,7 +4,7 @@ Base reutilizable de realidad virtual con OpenXR para Oculus / Meta Quest 3. Nac
 
 ## Probar
 
-Abre `project.godot` con Godot 4.7.2 y ejecuta con F5. La escena principal es `examples/interaction_lab/interaction_lab.tscn`. Si OpenXR está inicializado se utiliza el visor; en PC sin runtime se utiliza escritorio. En Android, un fallo de OpenXR cierra la aplicación con error.
+Abre `project.godot` con Godot 4.7.2 y ejecuta con F5. La escena principal `examples/electrical_training/electrical_training.tscn` contiene el tablero eléctrico, su mesa de trabajo y un área despejada para el jugador. Si OpenXR está inicializado se utiliza el visor; en PC sin runtime se activa la primera persona de escritorio. En Android, un fallo de OpenXR cierra la aplicación con error. La sala de demostración general sigue disponible en `examples/interaction_lab/interaction_lab.tscn`.
 
 Desde PowerShell, en la raíz:
 
@@ -27,8 +27,9 @@ El helper acepta `-GodotPath` o `GODOT_PATH`. La instalación local está en `X:
 | Caminar | Stick izquierdo | WASD |
 | Correr | — | Shift |
 | Giro / mirar | Stick derecho horizontal | Ratón |
-| Tomar / soltar / usar | Grip y gatillo | Clic izquierdo |
-| Modo multímetro / colocar candado LOTO | — | E mientras sostienes el objeto |
+| Tomar / soltar instrumentos | Grip | Espacio o clic izquierdo al apuntar |
+| Accionar puerta, protecciones, VFD y tablet | Gatillo / rayo | Clic izquierdo |
+| Cambiar modo del multímetro / colocar candado LOTO | Gatillo con el multímetro agarrado | E mientras sostienes el objeto |
 | Referencia de medida | — | T cicla N/PE, fases y puntos de continuidad |
 | Medir con el multímetro | Acercar las puntas | Clic derecho o F mientras lo sostienes |
 | Mirar / agacharse | Movimiento físico del visor | Ratón para mirar |
@@ -50,9 +51,11 @@ Estaciones identificadas y panel de progreso:
 - Reinicio de objetos, jugador, puerta, encaje y progreso sin recargar la escena.
 - Estación eléctrica LOTO: prueba del multímetro antes y después, MCCB OFF, verificación de 0 V en L1/L2/L3 contra N/PE y colocación del candado; los intentos inseguros generan retroalimentación crítica.
 
-La estación eléctrica incluye una puerta abatible, MCCB y disyuntores Q1–Q3, terminales de prueba L1/L2/L3, control de 24 V DC, barras N/PE, puntos de continuidad para F1, bobina, devanados y un diodo de rueda libre, contactor, piloto, VFD y motor animado. El multímetro modela V~ AC, V DC, continuidad y prueba de diodos (caída directa nominal de 0,68 V y OL en inversa, solo en circuito desenergizado). La tablet permite seleccionar fallas F002, F1 abierto, L2 abierta o punta roja abierta; la seta física enclavable corta el control de 24 V DC y exige girar el aro para rearmar. La carcasa del multímetro, el gabinete, las canaletas, los rieles, la señalética y la iluminación de techo usan geometría/materiales de bajo coste; el VFD advierte que su salida PWM requiere un instrumento apropiado.
+La estación eléctrica incorpora dos secciones de gabinete abatibles: potencia trifásica y control/PLC, con placa metálica, rieles DIN, canaletas segregadas, identificación X1/X2/X3 y señalética de riesgo. Incluye MCCB, Q1–Q3, diferencial RCD, relé supervisor de fases, fuente 24 V DC, fusibles F1/F2, contactores KM1/KM2, relé térmico, relé de seguridad, PLC con entrada digital y salida analógica 0–10 V, switch Ethernet, analizador de red/HMI, barras N/PE y puntos de medida. Los pulsadores locales, modo Manual/0/Auto, pruebas y rearme de protecciones, selección de fallas, controles PLC/HMI, puertas y bornes son interactuables con los controladores VR y de escritorio. La seta enclavable corta el mando y exige desenclavar y rearmar SR1.
 
-La tablet 3D permite seleccionar LOTO, operación del VFD o diagnóstico F002; su checklist muestra estado, cronómetro, diagnóstico y próxima acción. La práctica LOTO exige probar el instrumento, abrir la puerta, cortar el MCCB, medir 0 V en las tres fases contra N/PE, aplicar el candado y volver a probarlo. La medición de corriente no está simulada: el borne 10 A advierte que el amperímetro debe insertarse en serie, nunca ponerse en paralelo. En escritorio, el HUD muestra el objetivo y las teclas; el controlador FPS se elimina si OpenXR está inicializado. El modo Mobile/OpenXR permanece configurado, pero las nuevas escenas, compilación y exportación deben validarse con Godot 4.7.2 y hardware antes de afirmar compatibilidad de runtime.
+El multímetro modela V~ AC, V DC, continuidad y prueba de diodos (0,68 V nominal directa y OL inversa, solo en circuito desenergizado). La consigna del PLC representa 0–10 V proporcional a la referencia de frecuencia. La pinza amperimétrica es recogible y mide la corriente didáctica del conductor L1 cuando se cierra la mordaza sobre él; la lectura es un modelo de entrenamiento, no una simulación electromagnética. La tablet permite seleccionar F002, F1 abierto, F2 abierto, L2 abierta o punta roja abierta. La carcasa, señalética y geometría usan materiales de bajo coste para Mobile; el VFD advierte que su salida PWM requiere instrumentación apropiada.
+
+La tablet 3D permite seleccionar LOTO, operación del VFD o diagnóstico F002; su checklist muestra estado, cronómetro, diagnóstico y próxima acción. La práctica LOTO exige probar el instrumento, abrir la puerta de potencia, cortar el MCCB, medir 0 V en las tres fases contra N/PE, aplicar el candado y volver a probarlo. La pinza mide corriente alrededor de un conductor individual; el borne 10 A del multímetro sigue reservado para una medición en serie y nunca debe ponerse en paralelo. En escritorio, el HUD muestra el objetivo y las teclas; Espacio toma/suelta instrumentos, E cambia el modo o abre/cierra la pinza, y F/Clic derecho mide. El controlador FPS se elimina si OpenXR está inicializado. El modo Mobile/OpenXR permanece configurado, pero las nuevas escenas, compilación y exportación deben validarse con Godot 4.7.2 y hardware antes de afirmar compatibilidad de runtime.
 
 ### Progresión didáctica sugerida
 
