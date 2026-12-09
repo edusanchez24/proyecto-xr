@@ -7,12 +7,14 @@ const GRAVITY: float = 9.8
 const MOUSE_SENSITIVITY: float = 0.002
 const MAX_PITCH: float = 1.4
 const FALL_RECOVERY_DISTANCE: float = 4.0
-const INTERACTION_HINTS: String = "WASD mover · Shift correr · Clic izquierdo: puerta, MCCB, Q1–Q3, VFD (+/−, RUN, STOP, RESET), tablet y herramientas\nE: multímetro OFF → V~ AC → continuidad / acoplar LOTO · F o clic derecho: fase a N/PE · Esc: cursor"
+const INITIAL_PITCH: float = -0.3
+const INTERACTION_HINTS: String = "WASD mover · Shift correr · Clic izquierdo: puerta, protecciones, VFD, tablet y herramientas\nE: OFF → V~ AC → V DC → Ω → diodo / acoplar LOTO · T: referencia N/PE/fase/componente · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
 
 @export var enabled: bool = true
 
 @onready var fps_camera: Camera3D = $Camera3D
 @onready var aim_ray: RayCast3D = $Camera3D/RayCast3D
+@onready var aim_shape_cast: ShapeCast3D = $Camera3D/ShapeCast3D
 @onready var hold_anchor: Marker3D = $Camera3D/HoldAnchor
 @onready var loto_receiver: Area3D = get_parent().get_node_or_null("LOTOReceiver") as Area3D
 
@@ -22,14 +24,23 @@ var _pitch: float = 0.0
 var _spawn_position: Vector3
 var _held_item: VRGrabbable
 var _ground_point: Area3D
+var _control_0v_point: Area3D
+var _proof_return_point: Area3D
+var _measurement_references: Array[Area3D] = []
+var _measurement_reference_index: int = 0
 var _pending_primary: bool = false
 var _pending_mode: bool = false
 var _pending_measurement: bool = false
 var _target_label: Label
+var _crosshair: Label
 var _legacy_player: VRPlayer
 var _legacy_player_visible: bool
 var _legacy_player_physics: bool
 var _legacy_input_enabled: bool
+var _held_collision_layer: int
+var _held_collision_mask: int
+var _held_was_frozen: bool
+var _held_local_transform: Transform3D = Transform3D.IDENTITY
 
 func _ready() -> void:
 	if not enabled:
@@ -41,7 +52,14 @@ func _ready() -> void:
 	_desktop_active = true
 	_spawn_position = global_position
 	_yaw = rotation.y
+	_pitch = INITIAL_PITCH
+	fps_camera.rotation.x = _pitch
 	aim_ray.add_exception(self)
+	aim_ray.collide_with_bodies = true
+	aim_ray.collide_with_areas = true
+	aim_shape_cast.add_exception(self)
+	aim_shape_cast.collide_with_bodies = true
+	aim_shape_cast.collide_with_areas = true
 	_cache_ground_point()
 	_create_hud()
 	_disable_legacy_desktop_player()
@@ -66,6 +84,7 @@ func _physics_process(delta: float) -> void:
 	if not _desktop_active:
 		return
 
+	_update_held_item_transform()
 	var input_vector := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A):
 		input_vector.x -= 1.0
@@ -92,6 +111,7 @@ func _physics_process(delta: float) -> void:
 		reset_physics_interpolation()
 
 	aim_ray.force_raycast_update()
+	aim_shape_cast.force_shapecast_update()
 	_update_target_label()
 	if _pending_primary:
 		_interact()
@@ -123,6 +143,9 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			KEY_F:
 				_pending_measurement = true
+				get_viewport().set_input_as_handled()
+			KEY_T:
+				_cycle_measurement_reference()
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
@@ -184,10 +207,26 @@ func _restore_legacy_desktop_player() -> void:
 
 func _cache_ground_point() -> void:
 	for node: Node in get_parent().get_children():
-		var ground_point := node as Area3D
-		if ground_point != null and ground_point.is_in_group(&"ground_point"):
-			_ground_point = ground_point
-			return
+		var point := node as Area3D
+		if point == null:
+			continue
+		if point.is_in_group(&"ground_point"):
+			if _ground_point == null:
+				_ground_point = point
+			if point.is_in_group(&"control_24v_return"):
+				_control_0v_point = point
+			if not point.is_in_group(&"meter_proving_return") and not _measurement_references.has(point):
+				_measurement_references.append(point)
+		if point.is_in_group(&"meter_proving_return"):
+			_proof_return_point = point
+		if (
+			(
+				point.is_in_group(&"voltage_source")
+				and point.has_meta(&"phase_id")
+			)
+			or point.is_in_group(&"continuity_point")
+		) and not _measurement_references.has(point):
+			_measurement_references.append(point)
 
 func _create_hud() -> void:
 	var canvas := CanvasLayer.new()
@@ -206,6 +245,7 @@ func _create_hud() -> void:
 	crosshair.add_theme_font_size_override("font_size", 20)
 	crosshair.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
 	center.add_child(crosshair)
+	_crosshair = crosshair
 
 	_target_label = Label.new()
 	_target_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -228,36 +268,82 @@ func _create_hud() -> void:
 	root.add_child(instructions)
 
 func _update_target_label() -> void:
-	var target := aim_ray.get_collider() as Node
-	_target_label.text = _get_target_prompt(target) if target != null else ""
+	var target := _get_aim_target()
+	var prompt := _get_target_prompt(target) if target != null else ""
+	if _held_item is Multimeter:
+		var reference := _measurement_reference()
+		var reference_name := str(reference.name) if reference != null else "N/PE"
+		var meter_hint := "[E] Modo · [T] Referencia: %s · [F / Clic Der] Medir" % reference_name
+		prompt = meter_hint if prompt.is_empty() else prompt + "\n" + meter_hint
+	elif _held_item != null and _held_item.item_id == &"loto_lock":
+		var loto_hint := "[E] Acoplar candado en SnapZone del MCCB"
+		prompt = loto_hint if prompt.is_empty() else prompt + "\n" + loto_hint
+	_target_label.text = prompt
+	_crosshair.modulate = Color(0.25, 1.0, 0.65) if target != null else Color.WHITE
+
+func _get_aim_target() -> Node:
+	if aim_ray.is_colliding():
+		var ray_target := _resolve_interactable(aim_ray.get_collider() as Node)
+		if ray_target != null:
+			return ray_target
+	for index: int in range(aim_shape_cast.get_collision_count()):
+		var target := _resolve_interactable(aim_shape_cast.get_collider(index) as Node)
+		if target != null:
+			return target
+	return null
+
+func _resolve_interactable(node: Node) -> Node:
+	var candidate := node
+	while candidate != null:
+		if (
+			candidate.has_method("begin_grab")
+			or candidate.has_method("use")
+			or candidate.has_method("toggle_open")
+			or candidate.is_in_group(&"voltage_source")
+			or candidate.is_in_group(&"ground_point")
+			or candidate.is_in_group(&"continuity_point")
+			or candidate.is_in_group(&"meter_proving_point")
+		):
+			return candidate
+		candidate = candidate.get_parent()
+	return null
 
 func _get_target_prompt(target: Node) -> String:
+	if target == _held_item:
+		return "[Clic Izq] Soltar " + _held_item.display_name
 	if target is VRGrabbable:
-		return (target as VRGrabbable).display_name + " · Clic: tomar / soltar"
+		return "[Clic Izq] Tomar " + (target as VRGrabbable).display_name
 	if target is VRButton:
-		return (target as VRButton).caption + " · Clic: activar"
-	if target.has_method("get_prompt"):
-		return str(target.call("get_prompt"))
-	if target is VRLever:
-		return str(target.name) + " · Clic: accionar"
-	if target.has_method("toggle_open"):
-		return str(target.name) + " · Clic: abrir / cerrar"
+		return "[Clic Izq] " + (target as VRButton).caption
+	if target is ElectricalBreaker:
+		return "[Clic Izq] " + (target as ElectricalBreaker).get_prompt()
 	if target is Area3D and (target as Area3D).is_in_group(&"voltage_source"):
-		return "Borne de fase · AC"
+		if (target as Area3D).is_in_group(&"control_24v"):
+			return "[F / Clic Der] Medir 24 V DC contra 0 V" if _held_item is Multimeter else "+24 V DC · control Q1"
+		return "[Clic Der / F] Medir fase contra N/PE" if _held_item is Multimeter else "Borne de fase · tome el multímetro para medir"
 	if target is Area3D and (target as Area3D).is_in_group(&"ground_point"):
-		return "Barra N / PE"
+		return "[Clic Der / F] Contactar N/PE con la punta roja" if _held_item is Multimeter else "Barra de prueba N / PE"
+	if target is Area3D and (target as Area3D).is_in_group(&"meter_proving_point"):
+		return "[Clic Der / F] Probar el multímetro · fuente segura 24 V AC"
+	if target is Area3D and (target as Area3D).is_in_group(&"continuity_point"):
+		return "[Clic Der / F] Probar componente: " + str(target.name)
+	if target.has_method("get_prompt"):
+		return "[Clic Izq] " + str(target.call("get_prompt"))
+	if target is VRLever:
+		return "[Clic Izq] Accionar " + str(target.name)
+	if target.has_method("toggle_open"):
+		return "[Clic Izq] Abrir / cerrar " + str(target.name)
 	return str(target.name)
 
 func _interact() -> void:
-	var target := aim_ray.get_collider() as Node
+	var target := _get_aim_target()
 	if target is VRGrabbable:
 		var item := target as VRGrabbable
 		if item == _held_item:
 			_drop_held_item()
 			return
 		_drop_held_item()
-		if item.begin_grab(hold_anchor):
-			_held_item = item
+		_begin_desktop_hold(item)
 		return
 
 	if target != null and target.has_method("toggle_open"):
@@ -276,10 +362,51 @@ func _drop_held_item() -> void:
 	if not is_instance_valid(_held_item):
 		_held_item = null
 		return
-	if _held_item is Multimeter:
-		(_held_item as Multimeter).clear_desktop_probe_targets()
-	_held_item.end_grab(Vector3.ZERO)
+	_release_held_item()
+
+func _begin_desktop_hold(item: VRGrabbable) -> void:
+	_held_collision_layer = item.collision_layer
+	_held_collision_mask = item.collision_mask
+	_held_was_frozen = item.freeze
+	if not item.begin_grab(hold_anchor):
+		return
+	_held_item = item
+	_held_was_frozen = false
+	_held_local_transform = (
+		Transform3D.IDENTITY
+		if item.snap_to_hand
+		else hold_anchor.global_transform.affine_inverse() * item.global_transform
+	)
+	item.freeze = true
+	item.collision_layer = 0
+	item.collision_mask = 0
+	_update_held_item_transform()
+
+func _update_held_item_transform() -> void:
+	if not is_instance_valid(_held_item):
+		_held_item = null
+		return
+	if _held_item.held_by != hold_anchor:
+		var released_item := _held_item
+		_held_item = null
+		_restore_desktop_item_physics(released_item)
+		return
+	_held_item.global_transform = hold_anchor.global_transform * _held_local_transform
+
+func _release_held_item() -> void:
+	var item := _held_item
 	_held_item = null
+	if item is Multimeter:
+		(item as Multimeter).clear_desktop_probe_targets()
+	if item.held_by == hold_anchor:
+		item.end_grab(Vector3.ZERO)
+	_restore_desktop_item_physics(item)
+
+func _restore_desktop_item_physics(item: VRGrabbable) -> void:
+	item.collision_layer = _held_collision_layer
+	item.collision_mask = _held_collision_mask
+	item.freeze = _held_was_frozen
+	item.angular_velocity = Vector3.ZERO
 
 func _change_held_item_mode() -> void:
 	if _held_item is Multimeter:
@@ -288,19 +415,46 @@ func _change_held_item_mode() -> void:
 		_snap_held_loto_lock()
 
 func _snap_held_loto_lock() -> void:
-	if loto_receiver == null or not aim_ray.is_colliding():
+	if loto_receiver == null:
 		return
-	var hit_position := aim_ray.get_collision_point()
-	if aim_ray.get_collider() != loto_receiver and hit_position.distance_to(loto_receiver.global_position) > 0.6:
+	var hit_position := Vector3.ZERO
+	if aim_ray.is_colliding():
+		hit_position = aim_ray.get_collision_point()
+	elif aim_shape_cast.is_colliding():
+		hit_position = aim_shape_cast.get_collision_point(0)
+	else:
+		return
+	if _get_aim_target() != loto_receiver and hit_position.distance_to(loto_receiver.global_position) > 0.6:
 		return
 	_held_item.global_transform = loto_receiver.global_transform
-	_held_item.end_grab(Vector3.ZERO)
-	_held_item = null
+	_release_held_item()
 
 func _measure_with_held_multimeter() -> void:
 	if not _held_item is Multimeter:
 		return
-	var source := aim_ray.get_collider() as Area3D
-	if source == null or not source.is_in_group(&"voltage_source"):
+	var source := _get_aim_target() as Area3D
+	if source == null or not (
+		source.is_in_group(&"voltage_source")
+		or source.is_in_group(&"ground_point")
+		or source.is_in_group(&"continuity_point")
+		or source.is_in_group(&"meter_proving_point")
+	):
 		source = null
-	(_held_item as Multimeter).set_desktop_probe_targets(source, _ground_point if source != null else null)
+	var reference := _measurement_reference()
+	if source != null and source.is_in_group(&"meter_proving_point"):
+		reference = _proof_return_point
+	elif source != null and source.is_in_group(&"control_24v"):
+		reference = _control_0v_point
+	(_held_item as Multimeter).set_desktop_probe_targets(source, reference if source != null else null)
+
+func _cycle_measurement_reference() -> void:
+	if _measurement_references.is_empty():
+		return
+	_measurement_reference_index = (_measurement_reference_index + 1) % _measurement_references.size()
+	_update_target_label()
+
+func _measurement_reference() -> Area3D:
+	if _measurement_references.is_empty():
+		return _ground_point
+	_measurement_reference_index %= _measurement_references.size()
+	return _measurement_references[_measurement_reference_index]

@@ -4,6 +4,8 @@ signal activated
 signal toggled(active: bool)
 @export var caption: String = "Botón"
 @export var toggle: bool = false
+@export var active_color: Color = Color(0.1, 0.85, 0.5)
+@export var inactive_color: Color = Color(0.2, 0.4, 0.7)
 var active: bool = false
 var _cooldown: float = 0.0
 @onready var face: MeshInstance3D = %Face
@@ -28,7 +30,7 @@ func use(_anchor: Node3D) -> void:
 func set_active(new_active: bool) -> void:
 	active = new_active
 	var material := face.material_override as StandardMaterial3D
-	material.albedo_color = Color(0.1, 0.85, 0.5) if active else Color(0.2, 0.4, 0.7)
+	material.albedo_color = active_color if active else inactive_color
 
 func reset_state() -> void:
 	_cooldown = 0.0

@@ -24,9 +24,19 @@ const LIVE_VOLTAGE_THRESHOLD: float = 50.0
 @onready var vfd_controller: VFDController = get_parent().get_node_or_null("VFDController") as VFDController
 @onready var availability_pilot: MeshInstance3D = get_parent().get_node_or_null("AvailabilityPilot") as MeshInstance3D
 @onready var pilot_label: Label3D = get_parent().get_node_or_null("PilotLabel") as Label3D
+@onready var contactor_visual: MeshInstance3D = get_parent().get_node_or_null("Contactor/Visual") as MeshInstance3D
+@onready var contactor_label: Label3D = get_parent().get_node_or_null("ContactorLabel") as Label3D
+@onready var emergency_stop_button: VRButton = get_parent().get_node_or_null("EmergencyStop") as VRButton
+@onready var emergency_release_button: VRButton = get_parent().get_node_or_null("EmergencyRelease") as VRButton
+@onready var emergency_state_label: Label3D = get_parent().get_node_or_null("EmergencyStateLabel") as Label3D
+@onready var emergency_release_ring: Node3D = get_parent().get_node_or_null("EmergencyRelease/RingVisual") as Node3D
 
 var is_main_power_on: bool = true
 var is_loto_locked: bool = false
+var emergency_stop_active: bool = false
+var f1_open: bool = false
+var phase_l2_open: bool = false
+var active_fault_scenario: StringName = &""
 var f002_active: bool = false
 var f002_step: F002Step = F002Step.INACTIVE
 var last_hazard: String = ""
@@ -34,15 +44,19 @@ var last_corrective_action: String = ""
 var _lock_hazard_reported: bool = false
 var _rejecting_mccb: bool = false
 var _zero_voltage_verified: bool = false
+var _verified_zero_phases: Dictionary[StringName, bool] = {}
 var _unsafe_touch_reported: bool = false
 var _arc_light: OmniLight3D
 var _arc_particles: CPUParticles3D
 var _arc_audio: AudioStreamPlayer3D
 var _arc_generator: AudioStreamGenerator
+var _contactor_material: StandardMaterial3D
+var _dynamic_test_points: Array[Area3D] = []
 
 func _ready() -> void:
 	if mccb != null:
 		mccb.state_changed.connect(_on_mccb_state_changed)
+		mccb.blocked_interaction.connect(_on_mccb_blocked_interaction)
 		mccb.set_state(mccb.initial_state, false)
 	if breaker_q1 != null:
 		breaker_q1.state_changed.connect(_on_auxiliary_breaker_changed)
@@ -56,13 +70,24 @@ func _ready() -> void:
 	if multimeter != null:
 		multimeter.reading_changed.connect(_on_meter_reading)
 		multimeter.live_phase_contact.connect(_on_live_phase_contact)
+		multimeter.phase_measurement_validated.connect(_on_phase_measurement_validated)
 	if vfd_controller != null:
 		vfd_controller.system_controller = self
+		vfd_controller.running_changed.connect(_on_vfd_running_changed)
 		vfd_controller.set_fault_active(false)
+	if emergency_stop_button != null:
+		emergency_stop_button.activated.connect(_on_emergency_stop_pressed)
+	if emergency_release_button != null:
+		emergency_release_button.activated.connect(_on_emergency_release_turned)
+	if contactor_visual != null:
+		_contactor_material = contactor_visual.material_override.duplicate() as StandardMaterial3D
+		contactor_visual.material_override = _contactor_material
+	_create_measurement_points()
 	is_main_power_on = mccb != null and mccb.state == ElectricalBreaker.State.ON
 	_setup_arc_feedback()
 	_update_voltage_points()
 	_sync_vfd_supply()
+	_sync_emergency_stop_visuals()
 	state_changed.emit()
 
 func _physics_process(_delta: float) -> void:
@@ -100,9 +125,13 @@ func _on_mccb_state_changed(state: ElectricalBreaker.State) -> void:
 	is_main_power_on = wants_power
 	if not is_main_power_on:
 		_unsafe_touch_reported = false
+		_lock_hazard_reported = false
+		_zero_voltage_verified = false
+		_verified_zero_phases.clear()
 		if f002_active and f002_step == F002Step.SWITCH_OFF:
 			f002_step = F002Step.VERIFY_ZERO
 	else:
+		_verified_zero_phases.clear()
 		if f002_active and f002_step == F002Step.SWITCH_ON:
 			f002_step = F002Step.RESET_VFD
 		_zero_voltage_verified = false
@@ -111,13 +140,29 @@ func _on_mccb_state_changed(state: ElectricalBreaker.State) -> void:
 	_sync_vfd_supply()
 	state_changed.emit()
 
+func _on_mccb_blocked_interaction(_state: ElectricalBreaker.State) -> void:
+	trigger_hazard(
+		"Intento de energizar el MCCB con el bloqueo LOTO instalado.",
+		"Mantenga el MCCB en OFF y retire el candado solo después de verificar ausencia de tensión."
+	)
+
 func _on_auxiliary_breaker_changed(_state: ElectricalBreaker.State) -> void:
+	_update_voltage_points()
 	_sync_vfd_supply()
 	state_changed.emit()
+
+func _on_vfd_running_changed(is_running: bool) -> void:
+	if contactor_label != null:
+		contactor_label.text = "CONTACTOR · CERRADO" if is_running else "CONTACTOR · ABIERTO"
+	if _contactor_material != null:
+		_contactor_material.emission_enabled = is_running
+		_contactor_material.emission = Color(0.08, 0.6, 0.2, 1.0) if is_running else Color.BLACK
+	_update_voltage_points()
 
 func _on_q3_state_changed(state: ElectricalBreaker.State) -> void:
 	if state == ElectricalBreaker.State.TRIP and vfd_controller != null:
 		vfd_controller.set_fault_active(true)
+	_update_voltage_points()
 	_sync_vfd_supply()
 	if f002_active and f002_step == F002Step.REARM_Q3 and state == ElectricalBreaker.State.ON:
 		f002_step = F002Step.REMOVE_LOTO
@@ -149,8 +194,20 @@ func _apply_loto() -> void:
 			if loto_lock != null:
 				loto_lock.reset_object()
 		return
+	if not _zero_voltage_verified:
+		if not _lock_hazard_reported:
+			_lock_hazard_reported = true
+			trigger_hazard(
+				"Intento de colocar el bloqueo LOTO sin verificar 0 V con el multímetro.",
+				"Con el MCCB en OFF, mida fase contra N/PE en modo V~ AC y confirme 0 V antes de aplicar LOTO."
+			)
+			if loto_lock != null:
+				loto_lock.reset_object()
+		return
 	is_loto_locked = true
 	loto_lock.freeze = true
+	if mccb != null:
+		mccb.set_locked(true)
 	_lock_hazard_reported = false
 	if f002_active and f002_step == F002Step.APPLY_LOTO:
 		f002_step = F002Step.REARM_Q3
@@ -165,6 +222,8 @@ func _on_loto_body_exited(body: Node3D) -> void:
 	if not is_loto_locked:
 		return
 	is_loto_locked = false
+	if mccb != null:
+		mccb.set_locked(false)
 	if f002_active and f002_step == F002Step.REMOVE_LOTO:
 		f002_step = F002Step.SWITCH_ON
 	_sync_vfd_supply()
@@ -180,10 +239,30 @@ func _on_meter_reading(reading: float, grounded: bool) -> void:
 			)
 		return
 	_unsafe_touch_reported = false
-	if f002_active and f002_step == F002Step.VERIFY_ZERO:
-		_zero_voltage_verified = true
-		f002_step = F002Step.APPLY_LOTO
+func _on_phase_measurement_validated(
+	phase_id: StringName,
+	reading: float,
+	correct_test_points: bool
+) -> void:
+	if not correct_test_points:
+		if f002_active and f002_step == F002Step.VERIFY_ZERO:
+			_verified_zero_phases.clear()
+			_zero_voltage_verified = false
+			state_changed.emit()
+		return
+	if absf(reading) > 0.1:
+		_verified_zero_phases.clear()
+		_zero_voltage_verified = false
 		state_changed.emit()
+		return
+	if phase_id == &"L1" or phase_id == &"L2" or phase_id == &"L3":
+		_verified_zero_phases[phase_id] = true
+	_zero_voltage_verified = _verified_zero_phases.size() == 3
+	if _zero_voltage_verified:
+		_lock_hazard_reported = false
+		if f002_active and f002_step == F002Step.VERIFY_ZERO:
+			f002_step = F002Step.APPLY_LOTO
+	state_changed.emit()
 
 func _on_live_phase_contact(voltage: float) -> void:
 	if voltage > LIVE_VOLTAGE_THRESHOLD and not is_loto_locked and not _unsafe_touch_reported:
@@ -198,16 +277,189 @@ func _update_voltage_points() -> void:
 	for source_node: Node in get_parent().get_children():
 		var source := source_node as Area3D
 		if source != null and source.is_in_group(&"voltage_source"):
-			source.set_meta(&"active_voltage", voltage)
+			var source_voltage := voltage
+			if source.has_meta(&"phase_id") and source.get_meta(&"phase_id") == &"L2" and phase_l2_open:
+				source_voltage = 0.0
+			if source.is_in_group(&"control_24v"):
+				source_voltage = _control_voltage()
+			source.set_meta(&"active_voltage", source_voltage)
+	for point: Area3D in _dynamic_test_points:
+		if not is_instance_valid(point):
+			continue
+		var point_voltage := 0.0
+		if point.is_in_group(&"voltage_source"):
+			point_voltage = voltage
+			if point.get_meta(&"phase_id", &"") == &"L2" and phase_l2_open:
+				point_voltage = 0.0
+		if point.is_in_group(&"control_24v_source"):
+			point_voltage = _control_source_voltage()
+		elif point.is_in_group(&"control_24v_protected"):
+			point_voltage = _control_protected_voltage()
+		elif point.is_in_group(&"control_24v"):
+			point_voltage = _control_voltage()
+		if point.is_in_group(&"meter_proving_point"):
+			point_voltage = float(point.get_meta(&"expected_reading", 24.0))
+		if point.is_in_group(&"vfd_output"):
+			point_voltage = (
+				220.0
+				if is_main_power_on and _breaker_is_on(breaker_q3) and not phase_l2_open
+				else 0.0
+			)
+		point.set_meta(&"active_voltage", point_voltage)
+		if point.get_meta(&"component_id", &"") == &"fuse_f1":
+			point.set_meta(&"component_open", f1_open)
+
+func _create_measurement_points() -> void:
+	var phase_l1 := get_parent().get_node_or_null("VoltageSource") as Area3D
+	if phase_l1 != null:
+		phase_l1.set_meta(&"phase_id", &"L1")
+		phase_l1.set_meta(&"phase_voltage_rms", LIVE_VOLTAGE)
+
+	_add_measurement_point(
+		&"PhaseL2TestPoint", Vector3(-0.65, -0.78, 0.28), "L2 · FASE",
+		[&"voltage_source"], &"phase_l2", Color(0.9, 0.55, 0.08),
+		{&"phase_id": &"L2", &"phase_voltage_rms": LIVE_VOLTAGE}
+	)
+	_add_measurement_point(
+		&"PhaseL3TestPoint", Vector3(-0.35, -0.78, 0.28), "L3 · FASE",
+		[&"voltage_source"], &"phase_l3", Color(0.9, 0.55, 0.08),
+		{&"phase_id": &"L3", &"phase_voltage_rms": LIVE_VOLTAGE}
+	)
+	_add_measurement_point(
+		&"Control24VTestPoint", Vector3(-0.95, -0.78, 0.28), "+24 V DC",
+		[&"voltage_source", &"control_24v"], &"control_24v_plus", Color(0.9, 0.12, 0.08),
+		{&"measurement_type": &"dc"}
+	)
+	_add_measurement_point(
+		&"Control0VTestPoint", Vector3(-0.95, -1.0, 0.28), "0 V DC",
+		[&"ground_point", &"continuity_point", &"control_24v_return"], &"control_24v_0v", Color(0.12, 0.2, 0.85),
+		{}
+	)
+	_add_measurement_point(
+		&"MeterProofTestPoint", Vector3(1.0, -0.82, 0.28), "PRUEBA 24 V AC",
+		[&"meter_proving_point"], &"meter_proof_ac", Color(0.95, 0.7, 0.1),
+		{&"active_voltage": 24.0, &"expected_reading": 24.0}
+	)
+	_add_measurement_point(
+		&"MeterProofReturnPoint", Vector3(1.0, -1.02, 0.28), "RETORNO PRUEBA",
+		[&"ground_point", &"meter_proving_return"], &"meter_proof_return", Color(0.15, 0.3, 0.85),
+		{}
+	)
+	_add_measurement_point(
+		&"FuseF1Input", Vector3(-1.25, -0.72, 0.28), "F1 · ENTRADA",
+		[&"continuity_point", &"control_24v_source", &"control_24v"], &"fuse_f1_input", Color(0.8, 0.72, 0.2),
+		{&"component_id": &"fuse_f1", &"component_resistance_ohms": 0.1}
+	)
+	_add_measurement_point(
+		&"FuseF1Output", Vector3(-1.25, -0.92, 0.28), "F1 · SALIDA",
+		[&"continuity_point", &"control_24v_protected", &"control_24v"], &"fuse_f1_output", Color(0.8, 0.72, 0.2),
+		{&"component_id": &"fuse_f1", &"component_resistance_ohms": 0.1}
+	)
+	_add_measurement_point(
+		&"ContactorCoilA1", Vector3(1.22, -0.55, 0.28), "BOBINA A1",
+		[&"continuity_point", &"control_24v"], &"contactor_coil_a1", Color(0.85, 0.55, 0.08),
+		{&"component_id": &"contactor_coil", &"component_resistance_ohms": 38.0}
+	)
+	_add_measurement_point(
+		&"FreewheelDiodeAnode", Vector3(1.34, -0.68, 0.28), "D1 · ÁNODO",
+		[&"continuity_point", &"control_24v"], &"freewheel_diode_anode", Color(0.82, 0.5, 0.08),
+		{
+			&"component_id": &"freewheel_diode",
+			&"component_resistance_ohms": 0.7,
+			&"diode_terminal": &"anode",
+			&"diode_forward_voltage": 0.68
+		}
+	)
+	_add_measurement_point(
+		&"FreewheelDiodeCathode", Vector3(1.34, -0.88, 0.28), "D1 · CÁTODO",
+		[&"continuity_point", &"control_24v"], &"freewheel_diode_cathode", Color(0.12, 0.35, 0.82),
+		{
+			&"component_id": &"freewheel_diode",
+			&"component_resistance_ohms": 0.7,
+			&"diode_terminal": &"cathode",
+			&"diode_forward_voltage": 0.68
+		}
+	)
+	_add_measurement_point(
+		&"ContactorCoilA2", Vector3(1.22, -0.76, 0.28), "BOBINA A2",
+		[&"continuity_point", &"control_24v"], &"contactor_coil_a2", Color(0.85, 0.55, 0.08),
+		{&"component_id": &"contactor_coil", &"component_resistance_ohms": 38.0}
+	)
+	for phase: String in ["U", "V", "W"]:
+		var offset := float(["U", "V", "W"].find(phase)) * 0.24
+		_add_measurement_point(
+			StringName("Motor%s1" % phase), Vector3(0.38 + offset, -1.02, 0.28), "MOTOR %s1" % phase,
+			[&"continuity_point", &"vfd_output"], StringName("motor_%s1" % phase.to_lower()), Color(0.72, 0.74, 0.76),
+			{&"component_id": StringName("motor_winding_%s" % phase.to_lower()), &"component_resistance_ohms": 1.8}
+		)
+		_add_measurement_point(
+			StringName("Motor%s2" % phase), Vector3(0.38 + offset, -1.2, 0.28), "MOTOR %s2" % phase,
+			[&"continuity_point", &"vfd_output"], StringName("motor_%s2" % phase.to_lower()), Color(0.72, 0.74, 0.76),
+			{&"component_id": StringName("motor_winding_%s" % phase.to_lower()), &"component_resistance_ohms": 1.8}
+		)
+	_update_voltage_points()
+
+func _add_measurement_point(
+	point_name: StringName,
+	point_position: Vector3,
+	label_text: String,
+	groups: Array[StringName],
+	electrical_net: StringName,
+	color: Color,
+	extra_metadata: Dictionary
+) -> Area3D:
+	var point := Area3D.new()
+	point.name = point_name
+	point.position = point_position
+	point.collision_layer = 32
+	point.collision_mask = 0
+	point.monitorable = true
+	point.set_meta(&"electrical_net", electrical_net)
+	for group_name: StringName in groups:
+		point.add_to_group(group_name)
+	for metadata_key: Variant in extra_metadata:
+		point.set_meta(metadata_key, extra_metadata[metadata_key])
+
+	var visual := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.07
+	sphere.height = 0.14
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.4
+	visual.mesh = sphere
+	visual.material_override = material
+	point.add_child(visual)
+
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.1
+	collision.shape = shape
+	point.add_child(collision)
+
+	var label := Label3D.new()
+	label.text = label_text
+	label.position = Vector3(0.0, 0.12, 0.04)
+	label.font_size = 12
+	label.outline_size = 3
+	label.pixel_size = 0.0015
+	point.add_child(label)
+
+	get_parent().add_child(point)
+	_dynamic_test_points.append(point)
+	return point
 
 func _sync_vfd_supply() -> void:
 	var supply_available := (
 		is_main_power_on
 		and not is_loto_locked
+		and not emergency_stop_active
+		and not f1_open
 		and _breaker_is_on(breaker_q1)
 		and _breaker_is_on(breaker_q2)
 		and _breaker_is_on(breaker_q3)
 		and not f002_active
+		and not phase_l2_open
 	)
 	if vfd_controller != null:
 		vfd_controller.set_supply_available(supply_available)
@@ -223,17 +475,44 @@ func can_start_vfd() -> bool:
 	return vfd_start_block_reason().is_empty()
 
 func vfd_start_block_reason() -> String:
-	if not is_main_power_on:
-		return "Arranque bloqueado: el MCCB principal está en OFF."
+	var reason := ""
 	if is_loto_locked:
-		return "Arranque bloqueado: hay un bloqueo LOTO instalado."
-	if not _breaker_is_on(breaker_q1) or not _breaker_is_on(breaker_q2) or not _breaker_is_on(breaker_q3):
-		return "Arranque bloqueado: compruebe que Q1, Q2 y Q3 estén en ON."
-	if f002_active:
-		return "Arranque bloqueado: la falla F002 requiere una secuencia segura de rearme."
-	return ""
+		reason = "Arranque bloqueado: hay un bloqueo LOTO instalado."
+	elif not is_main_power_on:
+		reason = "Arranque bloqueado: el MCCB principal está en OFF."
+	elif emergency_stop_active:
+		reason = "Arranque bloqueado: la parada de emergencia está enclavada; gírela para desenclavar."
+	elif f1_open:
+		reason = "Arranque bloqueado: el fusible de control F1 está abierto; diagnostique 24 V DC."
+	elif phase_l2_open:
+		reason = "Arranque bloqueado: falta la fase L2; mida tensiones entre fases antes de operar."
+	elif (
+		not _breaker_is_on(breaker_q1)
+		or not _breaker_is_on(breaker_q2)
+		or not _breaker_is_on(breaker_q3)
+	):
+		reason = "Arranque bloqueado: compruebe que Q1, Q2 y Q3 estén en ON."
+	elif f002_active:
+		reason = "Arranque bloqueado: la falla F002 requiere una secuencia segura de rearme."
+	return reason
 
 func vfd_reset_block_reason() -> String:
+	if emergency_stop_active:
+		return "Rearme bloqueado: desenclave la parada de emergencia girando el aro y restablezca el circuito de control."
+	if f1_open:
+		return "Rearme bloqueado: F1 está abierto; diagnostique el circuito de 24 V DC antes de rearmar."
+	if phase_l2_open:
+		return "Rearme bloqueado: falta L2; compruebe la alimentación trifásica antes de rearmar."
+	if (
+		not is_main_power_on
+		or is_loto_locked
+		or emergency_stop_active
+		or f1_open
+		or not _breaker_is_on(breaker_q1)
+		or not _breaker_is_on(breaker_q2)
+		or not _breaker_is_on(breaker_q3)
+	):
+		return "Rearme bloqueado: energice el MCCB y restaure Q1, Q2 y Q3 a ON sin LOTO."
 	if f002_active and f002_step != F002Step.RESET_VFD:
 		return "Rearme prematuro del VFD durante F002."
 	return ""
@@ -243,9 +522,12 @@ func vfd_reset_succeeded() -> void:
 		return
 	f002_active = false
 	f002_step = F002Step.INACTIVE
+	active_fault_scenario = &""
 	_zero_voltage_verified = false
+	_verified_zero_phases.clear()
 	if vfd_controller != null:
 		vfd_controller.set_fault_active(false)
+		_on_vfd_running_changed(false)
 	_sync_vfd_supply()
 	f002_cleared.emit()
 	state_changed.emit()
@@ -253,9 +535,11 @@ func vfd_reset_succeeded() -> void:
 func activate_f002() -> void:
 	if f002_active:
 		return
+	active_fault_scenario = &"f002"
 	f002_active = true
 	f002_step = F002Step.SWITCH_OFF
 	_zero_voltage_verified = false
+	_verified_zero_phases.clear()
 	if breaker_q3 != null:
 		breaker_q3.set_state(ElectricalBreaker.State.TRIP)
 	if vfd_controller != null:
@@ -266,6 +550,97 @@ func activate_f002() -> void:
 
 func get_voltage_at_test_point() -> float:
 	return LIVE_VOLTAGE if is_main_power_on else 0.0
+
+func set_fault_scenario(scenario: StringName) -> void:
+	if scenario == active_fault_scenario:
+		clear_fault_scenario()
+		return
+	_clear_fault_state()
+	active_fault_scenario = scenario
+	match scenario:
+		&"f002":
+			activate_f002()
+			return
+		&"f1_open":
+			f1_open = true
+		&"l2_open":
+			phase_l2_open = true
+		&"red_lead_open":
+			if multimeter != null:
+				multimeter.set_instrument_fault(Multimeter.InstrumentFault.RED_LEAD_OPEN)
+		_:
+			active_fault_scenario = &""
+	_update_voltage_points()
+	_sync_vfd_supply()
+	state_changed.emit()
+
+func clear_fault_scenario() -> void:
+	if active_fault_scenario.is_empty():
+		return
+	_clear_fault_state()
+	active_fault_scenario = &""
+	_update_voltage_points()
+	_sync_vfd_supply()
+	state_changed.emit()
+
+func _clear_fault_state() -> void:
+	var had_f002 := f002_active
+	f002_active = false
+	f002_step = F002Step.INACTIVE
+	f1_open = false
+	phase_l2_open = false
+	_zero_voltage_verified = false
+	_verified_zero_phases.clear()
+	if had_f002 and breaker_q3 != null and breaker_q3.state == ElectricalBreaker.State.TRIP:
+		breaker_q3.set_state(ElectricalBreaker.State.ON)
+	if vfd_controller != null:
+		vfd_controller.set_fault_active(false)
+	if multimeter != null:
+		multimeter.set_instrument_fault(Multimeter.InstrumentFault.NONE)
+	if had_f002:
+		f002_cleared.emit()
+
+func _control_source_voltage() -> float:
+	return 24.0 if is_main_power_on and _breaker_is_on(breaker_q1) else 0.0
+
+func _control_protected_voltage() -> float:
+	return _control_source_voltage() if not f1_open else 0.0
+
+func _control_voltage() -> float:
+	return _control_protected_voltage() if not emergency_stop_active else 0.0
+
+func _on_emergency_stop_pressed() -> void:
+	if emergency_stop_active:
+		return
+	emergency_stop_active = true
+	_sync_emergency_stop_visuals()
+	_update_voltage_points()
+	_sync_vfd_supply()
+	state_changed.emit()
+
+func _on_emergency_release_turned() -> void:
+	if not emergency_stop_active:
+		return
+	emergency_stop_active = false
+	if emergency_release_ring != null:
+		var tween := create_tween()
+		tween.tween_property(emergency_release_ring, "rotation:z", emergency_release_ring.rotation.z + TAU * 0.25, 0.25)
+	_sync_emergency_stop_visuals()
+	_update_voltage_points()
+	_sync_vfd_supply()
+	state_changed.emit()
+
+func _sync_emergency_stop_visuals() -> void:
+	if emergency_stop_button != null:
+		emergency_stop_button.set_active(emergency_stop_active)
+	if emergency_release_button != null:
+		emergency_release_button.set_active(emergency_stop_active)
+	if emergency_state_label != null:
+		emergency_state_label.text = (
+			"EMERGENCIA · ENCLAVADA"
+			if emergency_stop_active
+			else "EMERGENCIA · REARMADA"
+		)
 
 func trigger_hazard(reason: String, corrective_action: String = "Detenga la maniobra y siga el procedimiento seguro antes de continuar.") -> void:
 	last_hazard = reason
@@ -335,13 +710,17 @@ func _play_arc_flash() -> void:
 		playback.push_frame(Vector2(noise, noise))
 
 func reset_system() -> void:
-	f002_active = false
-	f002_step = F002Step.INACTIVE
+	_clear_fault_state()
+	active_fault_scenario = &""
+	emergency_stop_active = false
 	_zero_voltage_verified = false
+	_verified_zero_phases.clear()
 	is_loto_locked = false
 	_lock_hazard_reported = false
 	_rejecting_mccb = false
 	_unsafe_touch_reported = false
+	if mccb != null:
+		mccb.set_locked(false)
 	if mccb != null:
 		mccb.set_state(ElectricalBreaker.State.ON)
 	if breaker_q1 != null:
@@ -355,6 +734,8 @@ func reset_system() -> void:
 	is_main_power_on = true
 	if vfd_controller != null:
 		vfd_controller.set_fault_active(false)
+	_on_vfd_running_changed(false)
 	_update_voltage_points()
 	_sync_vfd_supply()
+	_sync_emergency_stop_visuals()
 	state_changed.emit()

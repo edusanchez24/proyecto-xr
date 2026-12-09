@@ -33,12 +33,23 @@ ElectricalStation
 ├── VFDController → Motor/RotatingAssembly
 ├── ElectricalController / EvaluationManager
 ├── WorkshopEnhancements → mesa y tablet 3D generadas
+├── EmergencyStop / EmergencyRelease → seta enclavable y rearme por giro
 └── DesktopFPSPlayer (solo escritorio; se libera si OpenXR está activo)
 ```
 
-En PC, WASD mueve, Shift corre, el ratón mira, clic izquierdo interactúa, E cambia modo/aplica LOTO y F o clic derecho conecta las puntas virtuales. La posición inicial está frente al gabinete, con cámara a 1,65 m del suelo. En OpenXR el controlador de escritorio se elimina y conserva el flujo del jugador VR. El circuito modela 220 V AC fase-neutro en los bornes de prueba; la etiqueta MCCB indica la clase nominal de 380 V.
+En PC, WASD mueve, Shift corre, el ratón mira, clic izquierdo interactúa, E cambia modo/aplica LOTO y F o clic derecho conecta las puntas virtuales. El apuntado combina RayCast3D y un ShapeCast3D de 6 cm para asistir botones y bornes pequeños. Los objetos agarrados se congelan y pierden colisión mientras están en la mano, y recuperan su configuración física al soltarlos. La posición inicial está frente al gabinete, con cámara a 1,65 m del suelo. En OpenXR el controlador de escritorio se elimina y conserva el flujo del jugador VR.
 
-La secuencia de seguridad F002 es MCCB OFF → lectura verificada de 0 V → LOTO aplicado → Q3 rearmado → LOTO retirado → MCCB ON → RESET del VFD. La salida del VFD exige MCCB y Q1–Q3 en ON; el arco eléctrico incluye luz, partículas y sonido sintetizado.
+La práctica LOTO evalúa apertura de puerta → prueba del multímetro en una referencia aislada de 24 V AC → MCCB OFF → medida verificada de 0 V entre L1/L2/L3 y N/PE → acople del candado → nueva prueba del multímetro. El MCCB rechaza físicamente una transición a ON mientras el bloqueo esté colocado. El RESET del VFD también exige MCCB y Q1–Q3 en ON, sin LOTO; para F002 requiere además completar su secuencia segura y verificar las tres fases sin tensión. La tablet muestra la próxima acción, cronómetro, estado de protecciones, diagnóstico y alertas/correcciones.
+
+El multímetro presenta V~ AC, V DC, continuidad y prueba de diodos. El modelo establece 220 V fase-neutro y 380 V nominal fase-fase, además de un circuito de control de 24 V DC habilitado por MCCB/Q1/F1 y la seta de emergencia. F1, bobina de contactor, devanados U/V/W y diodo de rueda libre tienen puntos didácticos; F1 abierto y una punta roja abierta están disponibles como fallas. La prueba de diodos muestra 0,68 V en polarización directa y OL en inversa, y continuidad/diodos se inhiben con tensión presente. La falla L2 abierta modifica las mediciones fase-neutro y fase-fase. La salida del VFD se identifica como PWM y no se reporta como una medición V~ convencional. Las etiquetas COM, VΩmA y 10 A explican el uso de puntas; la medición de corriente no está simulada porque exige abrir el circuito e insertar el instrumento en serie.
+
+La tablet recorre F002, F1 abierto, L2 abierta y punta roja abierta con controles anterior/aplicar/siguiente. La seta enclavable interrumpe el mando de 24 V DC y detiene el VFD; un control aparte, rotulado para girar, restablece el mando. El botón de reinicio de la práctica es una acción docente global y no sustituye el desenclavamiento físico durante la maniobra normal.
+
+El motor tiene rotor visual de tres aspas, conduit de conexión y audio procedural de baja carga ligado a la frecuencia de salida. La puerta gira alrededor de un pivote animado con colisión sincronizada; no se ha validado una articulación física HingeJoint3D. La sintaxis de scripts, ejecución del proyecto y exportación Android/OpenXR deben comprobarse con Godot 4.7.2 y hardware antes de afirmar compatibilidad de runtime.
+
+La secuencia de seguridad F002 es MCCB OFF → lecturas verificadas de 0 V en L1/L2/L3 → LOTO aplicado → Q3 rearmado → LOTO retirado → MCCB ON → RESET del VFD. La salida del VFD exige MCCB y Q1–Q3 en ON; el arco eléctrico incluye luz, partículas y sonido sintetizado.
+
+Las fallas didácticas amplían el diagnóstico: F1 abierto mantiene 24 V antes del fusible y elimina la alimentación protegida; L2 abierta conserva L1–L3 y hace anómalas las medidas que involucran L2; una punta roja abierta invalida la lectura y la prueba inicial Live-Dead-Live. El fusible interno de 10 A no se presenta como detectable con una prueba de tensión: en un instrumento real esa protección suele pertenecer a la entrada de corriente y debe comprobarse por separado, con el equipo desconectado.
 
 ---
 
@@ -72,10 +83,13 @@ MainSimulation (Node3D)  [Script: ElectricalSystemController.gd]
  │    ├── VFDPanel (MeshInstance3D)
  │    │    └── SubViewport (SubViewport)
  │    │         └── VFD_UI (Control)
- │    └── PuntosDePrueba (Node3D)
- │         ├── Terminal_L1 (Area3D) [Group: "voltage_source", voltage=220.0]
- │         ├── Terminal_L2 (Area3D) [Group: "voltage_source", voltage=220.0]
- │         └── Terminal_Neutral (Area3D) [Group: "ground_point", voltage=0.0]
+ │    └── PuntosDePrueba (generados por ElectricalSystemController)
+ │         ├── VoltageSource, PhaseL2TestPoint, PhaseL3TestPoint [L1/L2/L3, 220 V RMS a N]
+ │         ├── GroundPoint, NeutralTestPoint, EarthTestPoint [N/PE]
+ │         ├── Control24VTestPoint, Control0VTestPoint [24 V DC, gobernado por MCCB/Q1]
+ │         ├── MeterProofTestPoint, MeterProofReturnPoint [referencia aislada 24 V AC]
+ │         ├── FuseF1Input/Output, ContactorCoilA1/A2 [continuidad didáctica]
+ │         └── MotorU1/U2, MotorV1/V2, MotorW1/W2 [devanados, solo desenergizados]
  │
  ├── MesaHerramientas (StaticBody3D)
  │    ├── Multimetro (XRToolsPickable) [Script: Multimeter.gd]

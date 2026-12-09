@@ -36,6 +36,23 @@ size = Vector3(16, 0.2, 16)
 [sub_resource type="BoxShape3D" id="BoxShape3D_6pu63"]
 size = Vector3(16, 0.2, 16)
 
+[sub_resource type="StandardMaterial3D" id="CeilingMaterial"]
+albedo_color = Color(0.18, 0.23, 0.27, 1)
+metallic = 0.12
+roughness = 0.82
+
+[sub_resource type="BoxMesh" id="CeilingMesh"]
+size = Vector3(16, 0.1, 16)
+
+[sub_resource type="StandardMaterial3D" id="CeilingPanelMaterial"]
+shading_mode = 2
+albedo_color = Color(0.68, 0.8, 0.88, 1)
+emission_enabled = true
+emission = Color(0.62, 0.75, 0.86, 1)
+
+[sub_resource type="BoxMesh" id="CeilingPanelMesh"]
+size = Vector3(1.7, 0.035, 0.65)
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lfogf"]
 resource_local_to_scene = true
 albedo_color = Color(0.16, 0.23, 0.3, 1)
@@ -234,6 +251,26 @@ transform = Transform3D(0.90630776, 0.36599818, -0.21130912, 0, 0.49999997, 0.86
 light_energy = 1.3
 
 [node name="World" type="Node3D" parent="." unique_id=2085984846]
+
+[node name="Ceiling" type="MeshInstance3D" parent="World"]
+position = Vector3(0, 3.05, 0)
+material_override = SubResource("CeilingMaterial")
+mesh = SubResource("CeilingMesh")
+
+[node name="CeilingPanelLeft" type="MeshInstance3D" parent="World"]
+position = Vector3(-3.2, 2.98, 0)
+material_override = SubResource("CeilingPanelMaterial")
+mesh = SubResource("CeilingPanelMesh")
+
+[node name="CeilingPanelCenter" type="MeshInstance3D" parent="World"]
+position = Vector3(0, 2.98, 0)
+material_override = SubResource("CeilingPanelMaterial")
+mesh = SubResource("CeilingPanelMesh")
+
+[node name="CeilingPanelRight" type="MeshInstance3D" parent="World"]
+position = Vector3(3.2, 2.98, 0)
+material_override = SubResource("CeilingPanelMaterial")
+mesh = SubResource("CeilingPanelMesh")
 
 [node name="Floor" type="StaticBody3D" parent="World" unique_id=1568711307 groups=["vr_teleportable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)

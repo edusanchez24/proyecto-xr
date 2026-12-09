@@ -5,6 +5,24 @@ const BUTTON_SCENE: PackedScene = preload("res://features/vr/interaction/vr_butt
 
 enum Practice { LOTO, VFD, F002 }
 
+const FAULT_SCENARIOS: Array[StringName] = [
+	&"f002",
+	&"f1_open",
+	&"l2_open",
+	&"red_lead_open"
+]
+const FAULT_LABELS: Array[String] = [
+	"F002 · disparo de Q3",
+	"F1 abierto · pérdida de 24 V DC",
+	"L2 abierta · pérdida de fase",
+	"Punta roja abierta · Live-Dead-Live"
+]
+const FAULT_INSTRUCTIONS: Dictionary[StringName, String] = {
+	&"f1_open": "Aísle MCCB, verifique 0 V y compruebe continuidad entre entrada/salida de F1.",
+	&"l2_open": "Mida L1-L2, L2-L3, L1-L3 y cada fase contra N; compare las tres lecturas.",
+	&"red_lead_open": "Haga Live-Dead-Live en la fuente conocida; una punta abierta invalida la lectura."
+}
+
 @onready var electrical: ElectricalSystemController = get_parent().get_node("ElectricalController") as ElectricalSystemController
 @onready var vfd: VFDController = get_parent().get_node("VFDController") as VFDController
 @onready var meter: Multimeter = get_parent().get_node("Multimeter") as Multimeter
@@ -14,12 +32,20 @@ var selected_practice: int = Practice.LOTO
 var elapsed_seconds: float = 0.0
 var _tablet_label: Label
 var _practice_buttons: Array[VRButton] = []
-var _fault_button: VRButton
+var _fault_previous_button: VRButton
+var _fault_apply_button: VRButton
+var _fault_next_button: VRButton
 var _reset_button: VRButton
+var _fault_selection_index: int = 0
 var _diagnostic: String = "Seleccione una práctica en la tablet."
 var _vfd_has_run: bool = false
 var _vfd_stopped_after_run: bool = false
 var _ui_refresh_time: float = 0.0
+var _hazard_counts: Dictionary[String, int] = {}
+var _coaching_message: String = ""
+var _coaching_attempt: int = 0
+var _meter_proven_before: bool = false
+var _meter_proven_after: bool = false
 
 func _ready() -> void:
 	_build_tablet()
@@ -31,7 +57,8 @@ func _ready() -> void:
 	electrical.f002_cleared.connect(_on_f002_cleared)
 	vfd.frequency_changed.connect(_on_frequency_changed)
 	vfd.running_changed.connect(_on_running_changed)
-	meter.reading_changed.connect(_on_meter_reading)
+	meter.phase_measurement_validated.connect(_on_phase_measurement_validated)
+	meter.meter_proof_validated.connect(_on_meter_proof_validated)
 	evaluation.completed.connect(_on_loto_completed)
 	_update_tablet()
 
@@ -49,7 +76,7 @@ func _build_tablet() -> void:
 	table.collision_layer = 1
 	table.collision_mask = 0
 	var table_mesh := BoxMesh.new()
-	table_mesh.size = Vector3(1.7, 0.1, 0.9)
+	table_mesh.size = Vector3(2.4, 0.1, 1.0)
 	var table_visual := MeshInstance3D.new()
 	table_visual.name = "Visual"
 	table_visual.mesh = table_mesh
@@ -74,7 +101,7 @@ func _build_tablet() -> void:
 	panel.collision_layer = 1
 	panel.collision_mask = 0
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(1.75, 1.45, 0.08)
+	panel_mesh.size = Vector3(2.45, 1.45, 0.08)
 	var panel_visual := MeshInstance3D.new()
 	panel_visual.name = "Visual"
 	panel_visual.mesh = panel_mesh
@@ -117,7 +144,7 @@ func _build_tablet() -> void:
 	var screen := MeshInstance3D.new()
 	screen.name = "TabletScreen"
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.38, 0.82)
+	quad.size = Vector2(2.05, 0.82)
 	screen.mesh = quad
 	screen.position = Vector3(0.0, 0.3, 0.052)
 	var screen_material := StandardMaterial3D.new()
@@ -129,11 +156,15 @@ func _build_tablet() -> void:
 	_add_tablet_button(tablet, "PracticeLOTO", "1 · LOTO", Vector3(-0.6, -0.25, 0.1))
 	_add_tablet_button(tablet, "PracticeVFD", "2 · VFD", Vector3(0.0, -0.25, 0.1))
 	_add_tablet_button(tablet, "PracticeF002", "3 · F002", Vector3(0.6, -0.25, 0.1))
-	_fault_button = _add_tablet_button(tablet, "SimulateF002", "SIMULAR F002", Vector3(-0.3, -0.55, 0.1))
-	_reset_button = _add_tablet_button(tablet, "ResetPractice", "REINICIAR", Vector3(0.3, -0.55, 0.1))
+	_fault_previous_button = _add_tablet_button(tablet, "PreviousFault", "< FALLA", Vector3(-0.9, -0.55, 0.1))
+	_fault_apply_button = _add_tablet_button(tablet, "ApplyFault", "APLICAR", Vector3(-0.3, -0.55, 0.1))
+	_fault_next_button = _add_tablet_button(tablet, "NextFault", "FALLA >", Vector3(0.3, -0.55, 0.1))
+	_reset_button = _add_tablet_button(tablet, "ResetPractice", "REINICIAR", Vector3(0.9, -0.55, 0.1))
 	for index: int in range(_practice_buttons.size()):
 		_practice_buttons[index].activated.connect(_select_practice.bind(index))
-	_fault_button.activated.connect(_activate_fault)
+	_fault_previous_button.activated.connect(_cycle_fault.bind(-1))
+	_fault_apply_button.activated.connect(_activate_fault)
+	_fault_next_button.activated.connect(_cycle_fault.bind(1))
 	_reset_button.activated.connect(_restart_practice)
 
 func _add_tablet_button(parent: Node3D, node_name: String, caption: String, button_position: Vector3) -> VRButton:
@@ -152,13 +183,29 @@ func _select_practice(index: int) -> void:
 	_diagnostic = "Siga el checklist y confirme cada paso en el equipo."
 	_vfd_has_run = false
 	_vfd_stopped_after_run = false
+	_hazard_counts.clear()
+	_coaching_message = ""
+	_coaching_attempt = 0
+	_meter_proven_before = false
+	_meter_proven_after = false
 	_update_tablet()
 
 func _activate_fault() -> void:
-	selected_practice = Practice.F002
-	elapsed_seconds = 0.0
-	_diagnostic = "F002 activada: Q3 disparado. Inicie el aislamiento seguro."
-	electrical.activate_f002()
+	var scenario: StringName = FAULT_SCENARIOS[_fault_selection_index]
+	electrical.set_fault_scenario(scenario)
+	if scenario == &"f002" and electrical.f002_active:
+		selected_practice = Practice.F002
+		elapsed_seconds = 0.0
+		_diagnostic = "F002 activada: Q3 disparado. Inicie el aislamiento seguro."
+	elif electrical.active_fault_scenario == scenario:
+		_diagnostic = "Falla activa: %s. Diagnostique con el multímetro y el procedimiento seguro." % FAULT_LABELS[_fault_selection_index]
+	else:
+		_diagnostic = "Falla desactivada. Seleccione otra o reinicie la práctica."
+	_update_tablet()
+
+func _cycle_fault(direction: int) -> void:
+	_fault_selection_index = posmod(_fault_selection_index + direction, FAULT_SCENARIOS.size())
+	_diagnostic = "Escenario seleccionado: %s." % FAULT_LABELS[_fault_selection_index]
 	_update_tablet()
 
 func _restart_practice() -> void:
@@ -170,6 +217,11 @@ func _restart_practice() -> void:
 	_diagnostic = "Práctica reiniciada. El MCCB está energizado y los interruptores listos."
 	_vfd_has_run = false
 	_vfd_stopped_after_run = false
+	_hazard_counts.clear()
+	_coaching_message = ""
+	_coaching_attempt = 0
+	_meter_proven_before = false
+	_meter_proven_after = false
 	_update_tablet()
 
 func _on_power_state_changed(_is_powered: bool) -> void:
@@ -182,8 +234,32 @@ func _on_electrical_state_changed() -> void:
 	_update_tablet()
 
 func _on_safety_event(reason: String, corrective_action: String) -> void:
+	var attempt := int(_hazard_counts.get(reason, 0)) + 1
+	_hazard_counts[reason] = attempt
 	_diagnostic = "RIESGO: %s\nCORRECCIÓN: %s" % [reason, corrective_action]
+	if attempt >= 2:
+		_coaching_message = _coaching_for_hazard(reason)
+		_coaching_attempt = attempt
 	_update_tablet()
+
+func _coaching_for_hazard(reason: String) -> String:
+	var normalized := reason.to_lower()
+	var coaching := "Deténgase, lea el paso activo de la tablet y repita la maniobra en el orden indicado."
+	if normalized.contains("f1") or normalized.contains("fusible"):
+		coaching = "Aísle, verifique 0 V y mida continuidad entre F1 · ENTRADA y F1 · SALIDA."
+	elif normalized.contains("l2"):
+		coaching = "Compare L1-L2, L2-L3 y L1-L3; luego mida cada fase contra N."
+	elif normalized.contains("punta") or normalized.contains("instrumento"):
+		coaching = "Inspeccione las puntas y repita Live-Dead-Live en una fuente conocida."
+	elif normalized.contains("multímetro") or normalized.contains("tensión") or normalized.contains("fase"):
+		coaching = "Compruebe COM, VΩ y el rango. Para LOTO pruebe el instrumento antes/después y mida L1/L2/L3 contra N/PE."
+	elif normalized.contains("loto") or normalized.contains("bloqueo"):
+		coaching = "Retire el candado solo con el circuito aislado; mida fase contra N/PE antes de aplicarlo."
+	elif normalized.contains("q3") or normalized.contains("rearme"):
+		coaching = "Siga F002: MCCB OFF, 0 V, LOTO, Q3 ON, retire LOTO, MCCB ON y RESET."
+	elif normalized.contains("arranque") or normalized.contains("vfd"):
+		coaching = "Confirme MCCB y Q1–Q3 en ON, sin LOTO/F002, y seleccione una frecuencia mayor que 0 Hz."
+	return coaching
 
 func _on_f002_activated() -> void:
 	_diagnostic = "F002: Q3 en TRIP. Desenergice, mida 0 V, aplique LOTO y complete el rearme seguro."
@@ -199,15 +275,61 @@ func _on_frequency_changed(_frequency_hz: float) -> void:
 func _on_running_changed(is_running: bool) -> void:
 	if is_running:
 		_vfd_has_run = true
-	elif _vfd_has_run:
+	elif _vfd_has_run and electrical.can_start_vfd():
 		_vfd_stopped_after_run = true
 	_update_tablet()
 
-func _on_meter_reading(reading: float, grounded: bool) -> void:
-	if selected_practice == Practice.LOTO and evaluation.current_step == EvaluationManager.Step.APPLY_LOTO:
-		_diagnostic = "Tensión comprobada: %.1f V AC. Instale el bloqueo LOTO." % reading if grounded else "Mida entre fase y barra N/PE."
-	elif selected_practice == Practice.F002 and grounded and is_zero_approx(reading):
-		_diagnostic = "0 V confirmado. Aplique el candado LOTO antes de rearmar Q3."
+func _on_phase_measurement_validated(
+	phase_id: StringName,
+	reading: float,
+	correct_test_points: bool
+) -> void:
+	var waiting_for_loto_measurement := (
+		selected_practice == Practice.LOTO
+		and (
+			evaluation.current_step == EvaluationManager.Step.MEASURE_ZERO
+			or evaluation.current_step == EvaluationManager.Step.APPLY_LOTO
+		)
+	)
+	var waiting_for_f002_measurement := (
+		selected_practice == Practice.F002
+		and electrical.f002_step == ElectricalSystemController.F002Step.VERIFY_ZERO
+	)
+	if not waiting_for_loto_measurement and not waiting_for_f002_measurement:
+		return
+	if not correct_test_points:
+		_diagnostic = "Medición no válida en %s: punta roja en esa fase y negra en N/PE." % phase_id
+	elif absf(reading) > 0.1:
+		_diagnostic = "Se detecta tensión: %.1f V AC. No aplique LOTO; desenergice y vuelva a medir." % reading
+	else:
+		var verified_count := (
+			evaluation._verified_phases.size()
+			if waiting_for_loto_measurement
+			else electrical._verified_zero_phases.size()
+		)
+		_diagnostic = "0 V confirmado en %s (%d/3)." % [phase_id, verified_count]
+		if verified_count < 3:
+			_diagnostic += " Mida las fases restantes contra N/PE."
+		elif waiting_for_loto_measurement:
+			_diagnostic += " Ahora aplique el bloqueo LOTO."
+		else:
+			_diagnostic += " Aplique LOTO antes de rearmar Q3."
+	_update_tablet()
+
+func _on_meter_proof_validated(reading: float, valid: bool) -> void:
+	if not valid:
+		_diagnostic = "Prueba del instrumento fallida: revise el modo V~ AC, borne COM y cables."
+	elif (
+		not _meter_proven_before
+		and evaluation.current_step == EvaluationManager.Step.POWER_OFF
+	):
+		_meter_proven_before = true
+		_diagnostic = "Multímetro verificado antes del trabajo: %.1f V AC. Continúe con MCCB OFF." % reading
+	elif evaluation.current_step == EvaluationManager.Step.COMPLETED:
+		_meter_proven_after = true
+		_diagnostic = "Multímetro verificado de nuevo: %.1f V AC. Procedimiento completado." % reading
+	else:
+		_diagnostic = "La prueba es válida, pero complete el paso de seguridad activo antes de continuar."
 	_update_tablet()
 
 func _on_loto_completed() -> void:
@@ -218,12 +340,28 @@ func _update_tablet() -> void:
 	if _tablet_label == null:
 		return
 	var lines := PackedStringArray(["TALLER ELÉCTRICO · PRÁCTICAS"])
+	lines.append("PUNTAS: negra COM · roja VΩ. Nunca use 10 A en paralelo.")
+	lines.append("FALLA: %s%s" % [
+		FAULT_LABELS[_fault_selection_index],
+		" · ACTIVA" if electrical.active_fault_scenario == FAULT_SCENARIOS[_fault_selection_index] else ""
+	])
+	if electrical.emergency_stop_active:
+		lines.append("SEGURIDAD: emergencia enclavada; gire el aro para rearmar 24 V DC.")
+	if electrical.f1_open:
+		lines.append("DIAGNÓSTICO: compare F1 entrada/salida en continuidad (circuito aislado).")
+	if electrical.phase_l2_open:
+		lines.append("DIAGNÓSTICO: compare tensiones entre fases y cada fase contra N.")
+	if meter.instrument_fault != Multimeter.InstrumentFault.NONE:
+		lines.append("INSTRUMENTO: punta roja abierta; la prueba Live-Dead-Live debe fallar.")
 	match selected_practice:
 		Practice.LOTO:
 			lines.append("1 · DESENERGIZACIÓN Y BLOQUEO LOTO")
+			lines.append(_mark(evaluation.cabinet_opened_for_procedure) + " Puerta del gabinete abierta")
+			lines.append(_mark(_meter_proven_before) + " Instrumento probado antes (24 V AC)")
 			lines.append(_mark(not electrical.is_main_power_on) + " MCCB en OFF")
-			lines.append(_mark(evaluation.current_step >= EvaluationManager.Step.APPLY_LOTO) + " 0 V medido en fase y N/PE")
+			lines.append(_mark(evaluation._verified_phases.size() == 3) + " 0 V en L1, L2 y L3 contra N/PE")
 			lines.append(_mark(electrical.is_loto_locked) + " Candado aplicado")
+			lines.append(_mark(_meter_proven_after) + " Instrumento probado después (24 V AC)")
 		Practice.VFD:
 			lines.append("2 · ARRANQUE Y CONTROL DE VELOCIDAD")
 			lines.append(_mark(electrical.is_main_power_on) + " MCCB en ON")
@@ -236,13 +374,63 @@ func _update_tablet() -> void:
 			lines.append("3 · DIAGNÓSTICO Y REARME F002")
 			lines.append(_mark(electrical.f002_active) + " F002 activa / secuencia de seguridad")
 			lines.append("Paso: " + _f002_step_name())
+			lines.append(
+				_mark(electrical._verified_zero_phases.size() == 3)
+				+ " 0 V verificado en L1/L2/L3"
+			)
 			lines.append("Q3: " + _breaker_state("Q3"))
 			lines.append(_mark(not electrical.f002_active) + " Rearme VFD completado")
 	lines.append("Tiempo: %02d:%02d" % [int(elapsed_seconds / 60.0), int(elapsed_seconds) % 60])
 	lines.append("")
 	lines.append("DIAGNÓSTICO")
 	lines.append(_diagnostic)
+	if not _coaching_message.is_empty():
+		lines.append("AYUDA · intento %d: %s" % [_coaching_attempt, _coaching_message])
+	lines.append("")
+	lines.append("SELECTOR DE FALLAS: < FALLA · APLICAR · FALLA >")
+	lines.append("SIGUIENTE: " + _next_instruction())
 	_tablet_label.text = "\n".join(lines)
+
+func _next_instruction() -> String:
+	var fault_instruction := str(FAULT_INSTRUCTIONS.get(electrical.active_fault_scenario, ""))
+	if not fault_instruction.is_empty():
+		return fault_instruction
+	if electrical.emergency_stop_active:
+		return "Gire el aro de emergencia para restablecer 24 V DC antes de rearmar."
+	match selected_practice:
+		Practice.LOTO:
+			match evaluation.current_step:
+				EvaluationManager.Step.OPEN_DOOR:
+					return "Abra la puerta del gabinete."
+				EvaluationManager.Step.PROVE_METER_BEFORE:
+					return "Mida la fuente de prueba 24 V AC y compruebe el multímetro."
+				EvaluationManager.Step.POWER_OFF:
+					return "Baje el MCCB a OFF."
+				EvaluationManager.Step.MEASURE_ZERO:
+					return "Compruebe L1, L2 y L3 contra N/PE hasta confirmar 0 V en todas."
+				EvaluationManager.Step.APPLY_LOTO:
+					return "Acople el candado y su tarjeta al MCCB."
+				EvaluationManager.Step.PROVE_METER_AFTER:
+					return "Repita la prueba del multímetro en 24 V AC."
+				_:
+					return "Práctica LOTO completada."
+		Practice.VFD:
+			if electrical.is_loto_locked:
+				return "Retire el bloqueo LOTO de forma segura."
+			if not electrical.can_start_vfd():
+				return "Compruebe MCCB, Q1, Q2 y Q3 en ON."
+			if vfd.frequency_hz <= 0.0:
+				return "Ajuste una frecuencia con +."
+			if vfd.running:
+				return "Pulse PARADA / STOP y observe la rampa."
+			if _vfd_has_run and not is_zero_approx(vfd.output_frequency_hz):
+				return "Espere a que el rotor termine de frenar."
+			if _vfd_has_run and _vfd_stopped_after_run:
+				return "Actividad completada."
+			return "Pulse ARRANCAR / RUN."
+		Practice.F002:
+			return _f002_step_name() + "."
+	return "Seleccione una actividad."
 
 func _mark(done: bool) -> String:
 	return "[OK]" if done else "[  ]"
@@ -268,7 +456,7 @@ func _f002_step_name() -> String:
 		ElectricalSystemController.F002Step.SWITCH_OFF:
 			return "Bajar MCCB a OFF"
 		ElectricalSystemController.F002Step.VERIFY_ZERO:
-			return "Verificar 0 V AC"
+			return "Verificar 0 V AC en L1, L2 y L3 contra N/PE"
 		ElectricalSystemController.F002Step.APPLY_LOTO:
 			return "Aplicar bloqueo LOTO"
 		ElectricalSystemController.F002Step.REARM_Q3:

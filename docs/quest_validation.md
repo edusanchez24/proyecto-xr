@@ -20,6 +20,17 @@ La validación de escritorio y la exportación Android/OpenXR quedan pendientes 
 | Linterna | Grip toma; gatillo enciende / apaga; haz sigue al objeto |
 | UI del mundo | Gatillo pulsa cada botón una vez; rayos, texto y color muestran el objetivo |
 | Palanca | Grip y movimiento lateral cambian valor entre 0 y 1; indicador responde |
+| Estación eléctrica | Probar MCCB/Q1–Q3, puerta, botones VFD y tablet mediante rayo y proximidad de mano |
+| Práctica LOTO | Abrir puerta, probar multímetro en 24 V AC, MCCB OFF, medir L1/L2/L3 contra N/PE, aplicar LOTO y volver a probar el instrumento |
+| Multímetro / circuitos | Comprobar 380 V fase-fase, 220 V fase-neutro, 24 V DC con Q1, continuidad de F1/bobina/devanados solo desenergizados |
+| Prueba de diodos | Aislado y sin tensión: 0,68 V directo en el diodo de rueda libre y OL al invertir las puntas |
+| Multímetro / seguridad | Confirmar COM y VΩmA, advertencia de tensión en continuidad, y que 10 A no se indique para medición en paralelo |
+| Selector de fallas | Aplicar F002, F1 abierto, L2 abierta y punta roja abierta; comprobar valores, diagnósticos y recuperación |
+| Parada de emergencia | Presionar la seta, confirmar caída de 24 V DC/parada del VFD; girar el aro para rearmar |
+| Salida del VFD | Verificar aviso de salida PWM que no se presenta como tensión V~ convencional |
+| Práctica VFD | Verificar Q1–Q3, ajustar frecuencia, arrancar y detener; comprobar rampa de rotor/audio |
+| Diagnóstico F002 | Q3 cae a TRIP; RESET prematuro se rechaza; completar medida cero, bloqueo, rearme Q3, retiro y RESET |
+| Maniobras inseguras | Verificar destello, chispas, descarga audible y diagnóstico/corrección en tablet |
 | Encaje | Acepta llave verde al soltar; rechaza cubos; extracción restaura física y cierra puerta |
 | Puerta | Llave o botón abre / cierra; collider acompaña la animación |
 | Háptica | Pulso discreto al enfocar, tomar, soltar, usar y viajar |

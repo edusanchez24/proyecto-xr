@@ -3,8 +3,12 @@ extends VRGrabbable
 
 signal reading_changed(reading: float, grounded: bool)
 signal live_phase_contact(voltage: float)
+signal voltage_measurement_validated(reading: float, correct_test_points: bool)
+signal meter_proof_validated(reading: float, valid: bool)
+signal phase_measurement_validated(phase_id: StringName, reading: float, correct_test_points: bool)
 
-enum Mode { OFF, AC_VOLTAGE, CONTINUITY }
+enum Mode { OFF, AC_VOLTAGE, DC_VOLTAGE, CONTINUITY, DIODE_TEST }
+enum InstrumentFault { NONE, RED_LEAD_OPEN }
 
 const LIVE_VOLTAGE_THRESHOLD: float = 50.0
 const CABLE_SEGMENTS: int = 14
@@ -15,6 +19,7 @@ const CABLE_SIDES: int = 5
 @export var lcd_label: Label
 @export var lcd_screen: MeshInstance3D
 @export var selector_knob: Node3D
+@export var mode_label: Label3D
 @export var red_probe_area: Area3D
 @export var black_probe_area: Area3D
 @export var red_probe_tip: Node3D
@@ -23,17 +28,25 @@ const CABLE_SIDES: int = 5
 @export var black_cable_start: Node3D
 @export var red_cable: MeshInstance3D
 @export var black_cable: MeshInstance3D
+@export var voltage_port: MeshInstance3D
+@export var current_port: MeshInstance3D
+@export var common_port: MeshInstance3D
 
 var mode: int = Mode.OFF
+var instrument_fault: InstrumentFault = InstrumentFault.NONE
 var positive_voltage: float = 0.0
 var negative_voltage: float = 0.0
-var is_black_grounded: bool = false
 var _red_source: Area3D
 var _black_ground_point: Area3D
 var _red_cable_mesh: ImmediateMesh
 var _black_cable_mesh: ImmediateMesh
 var _red_cable_material: StandardMaterial3D
 var _black_cable_material: StandardMaterial3D
+var _selector_tween: Tween
+var _last_measurement_signature: String = ""
+var _voltage_port_material: StandardMaterial3D
+var _current_port_material: StandardMaterial3D
+var _common_port_material: StandardMaterial3D
 
 func _ready() -> void:
 	super._ready()
@@ -47,6 +60,8 @@ func _ready() -> void:
 		selector_knob.rotation.z = -deg_to_rad(90.0)
 	_setup_lcd()
 	_setup_cables()
+	_setup_port_highlights()
+	_update_port_highlights()
 	_update_reading()
 
 func _physics_process(_delta: float) -> void:
@@ -59,7 +74,7 @@ func _physics_process(_delta: float) -> void:
 	_update_reading()
 
 func _on_red_probe_entered(area: Area3D) -> void:
-	if area.is_in_group(&"voltage_source"):
+	if _is_test_point(area):
 		_red_source = area
 		positive_voltage = float(area.get_meta(&"active_voltage", 0.0))
 		if positive_voltage > LIVE_VOLTAGE_THRESHOLD:
@@ -71,21 +86,39 @@ func _on_red_probe_exited(area: Area3D) -> void:
 		positive_voltage = 0.0
 
 func _on_black_probe_entered(area: Area3D) -> void:
-	if area.is_in_group(&"ground_point"):
+	if (
+		area.is_in_group(&"ground_point")
+		or area.is_in_group(&"continuity_point")
+		or area.is_in_group(&"voltage_source")
+	):
 		_black_ground_point = area
-		is_black_grounded = true
 		negative_voltage = float(area.get_meta(&"active_voltage", 0.0))
 
 func _on_black_probe_exited(area: Area3D) -> void:
 	if area == _black_ground_point:
 		_black_ground_point = null
-		is_black_grounded = false
+		_last_measurement_signature = ""
 		negative_voltage = 0.0
 
 func cycle_mode() -> void:
 	mode = (mode + 1) % Mode.size()
 	if selector_knob != null:
-		selector_knob.rotation.z = -deg_to_rad(90.0) + float(mode) * deg_to_rad(90.0)
+		if _selector_tween != null and _selector_tween.is_valid():
+			_selector_tween.kill()
+		_selector_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		_selector_tween.tween_property(
+			selector_knob,
+			"rotation:z",
+			-deg_to_rad(90.0) + float(mode) * deg_to_rad(72.0),
+			0.2
+		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_update_port_highlights()
+	_update_reading()
+
+func set_instrument_fault(fault: InstrumentFault) -> void:
+	instrument_fault = fault
+	_last_measurement_signature = ""
+	_update_port_highlights()
 	_update_reading()
 
 func set_desktop_probe_targets(source: Area3D, ground: Area3D) -> void:
@@ -96,8 +129,7 @@ func set_desktop_probe_targets(source: Area3D, ground: Area3D) -> void:
 	_red_source = source
 	_black_ground_point = ground if source != null else null
 	positive_voltage = float(source.get_meta(&"active_voltage", 0.0)) if source != null else 0.0
-	is_black_grounded = source != null and ground != null
-	negative_voltage = float(ground.get_meta(&"active_voltage", 0.0)) if is_black_grounded else 0.0
+	negative_voltage = float(ground.get_meta(&"active_voltage", 0.0)) if source != null and ground != null else 0.0
 	if red_probe_tip != null and source != null:
 		red_probe_tip.global_position = source.global_position
 	if black_probe_tip != null and ground != null:
@@ -111,7 +143,6 @@ func clear_desktop_probe_targets() -> void:
 	_black_ground_point = null
 	positive_voltage = 0.0
 	negative_voltage = 0.0
-	is_black_grounded = false
 	if red_probe_tip != null:
 		red_probe_tip.position = Vector3(-0.2, -0.4, 0.0)
 	if black_probe_tip != null:
@@ -119,36 +150,254 @@ func clear_desktop_probe_targets() -> void:
 	_update_reading()
 
 func _update_reading() -> void:
-	var voltage := positive_voltage - negative_voltage if is_black_grounded else 0.0
-	var contacts_valid := is_instance_valid(_red_source) and is_black_grounded
+	var contacts_valid := is_instance_valid(_red_source) and is_instance_valid(_black_ground_point)
+	var instrument_operational := instrument_fault == InstrumentFault.NONE
+	var voltage_contacts_valid := contacts_valid and instrument_operational and _is_voltage_pair_valid()
+	var voltage := _measured_voltage() if voltage_contacts_valid else 0.0
 	var lcd_text: String
-	var voltage_mode := mode == Mode.AC_VOLTAGE
+	var voltage_mode := mode == Mode.AC_VOLTAGE or mode == Mode.DC_VOLTAGE
 	match mode:
 		Mode.OFF:
 			lcd_text = "OFF"
 		Mode.AC_VOLTAGE:
-			lcd_text = "%.1f V AC" % voltage if contacts_valid else "--- V AC"
+			if not instrument_operational:
+				lcd_text = _instrument_fault_text()
+			elif _touches_vfd_output():
+				lcd_text = "VFD PWM\nMEDICIÓN ESPECIAL"
+			elif is_instance_valid(_red_source) and _red_source.is_in_group(&"control_24v"):
+				lcd_text = "SELECCIONE\nV DC"
+			else:
+				lcd_text = "%.1f V AC" % voltage if voltage_contacts_valid else "--- V AC"
+		Mode.DC_VOLTAGE:
+			lcd_text = (
+				_instrument_fault_text()
+				if not instrument_operational
+				else ("%.1f V DC" % voltage if voltage_contacts_valid else "--- V DC")
+			)
 		Mode.CONTINUITY:
-			if not contacts_valid:
-				lcd_text = "CONTINUIDAD\n---"
-			elif voltage > LIVE_VOLTAGE_THRESHOLD:
+			if not instrument_operational:
+				lcd_text = _instrument_fault_text()
+			elif not contacts_valid:
+				lcd_text = "CONTINUIDAD\n--- Ω"
+			elif _continuity_voltage_present():
+				lcd_text = "PELIGRO\nTENSIÓN"
+			elif _same_electrical_net():
+				lcd_text = "CONTINUIDAD\n0.3 Ω"
+			elif _component_is_open():
+				lcd_text = "CONTINUIDAD\nOL"
+			elif _same_tested_component():
+				lcd_text = "CONTINUIDAD\n%.1f Ω" % _component_resistance()
+			else:
+				lcd_text = "CONTINUIDAD\nOL"
+		Mode.DIODE_TEST:
+			if not instrument_operational:
+				lcd_text = _instrument_fault_text()
+			elif not contacts_valid:
+				lcd_text = "DIODO\n---"
+			elif _continuity_voltage_present():
 				lcd_text = "PELIGRO\nTENSIÓN"
 			else:
-				lcd_text = "CONTINUIDAD\nOK"
+				lcd_text = _diode_reading_text()
+	if mode_label != null:
+		mode_label.text = _mode_name()
+		mode_label.modulate = (
+			Color(1.0, 0.18, 0.08)
+			if _continuity_voltage_present() or _touches_vfd_output()
+			else Color.WHITE
+		)
 	if display_label != null:
 		display_label.text = lcd_text
-		display_label.modulate = _reading_color(voltage, contacts_valid, voltage_mode)
+		display_label.modulate = _reading_color(voltage, voltage_contacts_valid, voltage_mode)
 	if lcd_label != null:
 		lcd_label.text = lcd_text
-		lcd_label.add_theme_color_override("font_color", _reading_color(voltage, contacts_valid, voltage_mode))
-	reading_changed.emit(voltage if voltage_mode and contacts_valid else 0.0, voltage_mode and contacts_valid)
+		lcd_label.add_theme_color_override("font_color", _reading_color(voltage, voltage_contacts_valid, voltage_mode))
+	reading_changed.emit(
+		voltage if voltage_mode and voltage_contacts_valid else 0.0,
+		voltage_mode and voltage_contacts_valid
+	)
+	if mode == Mode.AC_VOLTAGE and contacts_valid:
+		var is_phase_source := (
+			_red_source.is_in_group(&"voltage_source")
+			and _red_source.has_meta(&"phase_id")
+		)
+		var correct_test_points := (
+			is_phase_source
+			and voltage_contacts_valid
+			and _black_ground_point.is_in_group(&"ground_point")
+		)
+		var signature := "%d:%d:%.1f:%d" % [
+			_red_source.get_instance_id(),
+			_black_ground_point.get_instance_id(),
+			voltage if voltage_contacts_valid else 0.0,
+			mode
+		]
+		if signature != _last_measurement_signature:
+			_last_measurement_signature = signature
+			voltage_measurement_validated.emit(
+				voltage if voltage_contacts_valid else 0.0,
+				correct_test_points and instrument_operational
+			)
+			if is_phase_source:
+				var measured_phase: StringName = _red_source.get_meta(&"phase_id", &"")
+				phase_measurement_validated.emit(measured_phase, voltage, correct_test_points)
+			if (
+				_red_source.is_in_group(&"meter_proving_point")
+				and _black_ground_point.is_in_group(&"meter_proving_return")
+			):
+				var expected_reading := float(_red_source.get_meta(&"expected_reading", 24.0))
+				meter_proof_validated.emit(
+					voltage if voltage_contacts_valid else 0.0,
+					instrument_operational and absf(voltage - expected_reading) <= 2.0
+				)
+	else:
+		_last_measurement_signature = ""
 
 func _reading_color(voltage: float, contacts_valid: bool, voltage_mode: bool) -> Color:
+	var color := Color(0.25, 1.0, 0.55)
 	if mode == Mode.OFF:
-		return Color(0.45, 0.5, 0.52)
-	if contacts_valid and voltage > LIVE_VOLTAGE_THRESHOLD and (voltage_mode or mode == Mode.CONTINUITY):
-		return Color(1.0, 0.18, 0.08)
-	return Color(0.25, 1.0, 0.55)
+		color = Color(0.45, 0.5, 0.52)
+	elif instrument_fault != InstrumentFault.NONE:
+		color = Color(1.0, 0.55, 0.12)
+	elif _touches_vfd_output():
+		color = Color(1.0, 0.18, 0.08)
+	elif contacts_valid and (
+		(voltage_mode and absf(voltage) > LIVE_VOLTAGE_THRESHOLD)
+		or (mode == Mode.CONTINUITY and _continuity_voltage_present())
+	):
+		color = Color(1.0, 0.18, 0.08)
+	elif mode == Mode.CONTINUITY and contacts_valid and _same_electrical_net():
+		color = Color(0.25, 1.0, 0.55)
+	elif mode == Mode.DIODE_TEST and contacts_valid and not _continuity_voltage_present():
+		color = Color(0.25, 1.0, 0.55) if _diode_is_forward_biased() else Color(1.0, 0.72, 0.15)
+	elif mode == Mode.CONTINUITY and contacts_valid:
+		color = Color(1.0, 0.72, 0.15)
+	return color
+
+func _is_test_point(area: Area3D) -> bool:
+	return (
+		area.is_in_group(&"voltage_source")
+		or area.is_in_group(&"ground_point")
+		or area.is_in_group(&"continuity_point")
+		or area.is_in_group(&"meter_proving_point")
+	)
+
+func _continuity_voltage_present() -> bool:
+	return absf(positive_voltage) > 1.0 or absf(negative_voltage) > 1.0
+
+func _is_voltage_pair_valid() -> bool:
+	if instrument_fault != InstrumentFault.NONE or _touches_vfd_output():
+		return false
+	var red_is_source := (
+		_red_source.is_in_group(&"voltage_source")
+		or _red_source.is_in_group(&"meter_proving_point")
+	)
+	if mode == Mode.DC_VOLTAGE:
+		return (
+			_red_source.is_in_group(&"control_24v")
+			and _black_ground_point.is_in_group(&"ground_point")
+		)
+	var black_is_ground := _black_ground_point.is_in_group(&"ground_point")
+	var is_phase_to_phase := (
+		_red_source.is_in_group(&"voltage_source")
+		and _red_source.has_meta(&"phase_id")
+		and _black_ground_point.is_in_group(&"voltage_source")
+		and _black_ground_point.has_meta(&"phase_id")
+	)
+	return red_is_source and (black_is_ground or is_phase_to_phase) and not _red_source.is_in_group(&"control_24v")
+
+func _touches_vfd_output() -> bool:
+	return (
+		(is_instance_valid(_red_source) and _red_source.is_in_group(&"vfd_output"))
+		or (
+			is_instance_valid(_black_ground_point)
+			and _black_ground_point.is_in_group(&"vfd_output")
+		)
+	)
+
+func _measured_voltage() -> float:
+	if (
+		mode == Mode.AC_VOLTAGE
+		and _red_source.is_in_group(&"voltage_source")
+		and _black_ground_point.is_in_group(&"voltage_source")
+	):
+		var red_phase: StringName = _red_source.get_meta(&"phase_id", &"")
+		var black_phase: StringName = _black_ground_point.get_meta(&"phase_id", &"")
+		if not red_phase.is_empty() and not black_phase.is_empty() and red_phase != black_phase:
+			var red_voltage := absf(positive_voltage)
+			var black_voltage := absf(negative_voltage)
+			return 380.0 * minf(red_voltage, black_voltage) / LIVE_VOLTAGE
+	return positive_voltage - negative_voltage
+
+func _same_electrical_net() -> bool:
+	if not is_instance_valid(_red_source) or not is_instance_valid(_black_ground_point):
+		return false
+	var red_net: StringName = _red_source.get_meta(&"electrical_net", &"")
+	var black_net: StringName = _black_ground_point.get_meta(&"electrical_net", &"")
+	return not red_net.is_empty() and red_net == black_net
+
+func _same_tested_component() -> bool:
+	if not is_instance_valid(_red_source) or not is_instance_valid(_black_ground_point):
+		return false
+	var red_component: StringName = _red_source.get_meta(&"component_id", &"")
+	var black_component: StringName = _black_ground_point.get_meta(&"component_id", &"")
+	return (
+		not red_component.is_empty()
+		and red_component == black_component
+		and is_equal_approx(
+			float(_red_source.get_meta(&"component_resistance_ohms", 0.0)),
+			float(_black_ground_point.get_meta(&"component_resistance_ohms", 0.0))
+		)
+	)
+
+func _component_is_open() -> bool:
+	return (
+		is_instance_valid(_red_source)
+		and is_instance_valid(_black_ground_point)
+		and (
+			bool(_red_source.get_meta(&"component_open", false))
+			or bool(_black_ground_point.get_meta(&"component_open", false))
+		)
+	)
+
+func _diode_is_forward_biased() -> bool:
+	if not _same_tested_component():
+		return false
+	var red_is_anode := _red_source.get_meta(&"diode_terminal", &"") == &"anode"
+	var black_is_cathode := _black_ground_point.get_meta(&"diode_terminal", &"") == &"cathode"
+	return red_is_anode and black_is_cathode
+
+func _diode_reading_text() -> String:
+	if not _same_tested_component():
+		return "DIODO\nOL"
+	if not _diode_is_forward_biased():
+		return "DIODO\nOL"
+	var forward_voltage := float(_red_source.get_meta(&"diode_forward_voltage", 0.68))
+	return "DIODO\n%.2f V" % forward_voltage
+
+func _instrument_fault_text() -> String:
+	match instrument_fault:
+		InstrumentFault.RED_LEAD_OPEN:
+			return "PUNTA ROJA\nABIERTA"
+		_:
+			return "INSTRUMENTO\nNO DISPONIBLE"
+
+func _component_resistance() -> float:
+	if not is_instance_valid(_red_source):
+		return 0.0
+	return float(_red_source.get_meta(&"component_resistance_ohms", 0.0))
+
+func _mode_name() -> String:
+	match mode:
+		Mode.AC_VOLTAGE:
+			return "V~ AC"
+		Mode.DC_VOLTAGE:
+			return "V DC"
+		Mode.CONTINUITY:
+			return "CONTINUIDAD"
+		Mode.DIODE_TEST:
+			return "PRUEBA DIODO"
+		_:
+			return "OFF"
 
 func _setup_lcd() -> void:
 	if lcd_viewport != null:
@@ -170,6 +419,33 @@ func _setup_cables() -> void:
 	if black_cable != null:
 		black_cable.mesh = _black_cable_mesh
 		black_cable.material_override = _black_cable_material
+
+func _setup_port_highlights() -> void:
+	if voltage_port != null and voltage_port.material_override is StandardMaterial3D:
+		_voltage_port_material = (voltage_port.material_override as StandardMaterial3D).duplicate()
+		voltage_port.material_override = _voltage_port_material
+	if current_port != null and current_port.material_override is StandardMaterial3D:
+		_current_port_material = (current_port.material_override as StandardMaterial3D).duplicate()
+		current_port.material_override = _current_port_material
+	if common_port != null and common_port.material_override is StandardMaterial3D:
+		_common_port_material = (common_port.material_override as StandardMaterial3D).duplicate()
+		common_port.material_override = _common_port_material
+
+func _update_port_highlights() -> void:
+	var measurement_range := mode != Mode.OFF
+	_set_port_highlight(
+		_voltage_port_material,
+		measurement_range,
+		Color(0.7, 0.12, 0.035) if instrument_fault == InstrumentFault.NONE else Color(0.95, 0.42, 0.04)
+	)
+	_set_port_highlight(_common_port_material, measurement_range, Color(0.04, 0.18, 0.65))
+	_set_port_highlight(_current_port_material, false, Color.BLACK)
+
+func _set_port_highlight(material: StandardMaterial3D, enabled: bool, color: Color) -> void:
+	if material == null:
+		return
+	material.emission_enabled = enabled
+	material.emission = color if enabled else Color.BLACK
 
 func _make_cable_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -228,11 +504,29 @@ func _update_cable_mesh(
 	mesh.surface_end()
 
 func get_reading() -> float:
-	return positive_voltage - negative_voltage if mode == Mode.AC_VOLTAGE and is_black_grounded else 0.0
+	return (
+		_measured_voltage()
+		if (mode == Mode.AC_VOLTAGE or mode == Mode.DC_VOLTAGE)
+		and is_instance_valid(_red_source)
+		and is_instance_valid(_black_ground_point)
+		and _is_voltage_pair_valid()
+		else (
+			float(_red_source.get_meta(&"diode_forward_voltage", 0.68))
+			if mode == Mode.DIODE_TEST
+			and is_instance_valid(_red_source)
+			and is_instance_valid(_black_ground_point)
+			and not _continuity_voltage_present()
+			and _diode_is_forward_biased()
+			else 0.0
+		)
+	)
 
 func reset_meter() -> void:
 	mode = Mode.OFF
 	clear_desktop_probe_targets()
 	if selector_knob != null:
 		selector_knob.rotation.z = -deg_to_rad(90.0)
+	_update_port_highlights()
+	if mode_label != null:
+		mode_label.text = "OFF"
 	_update_reading()

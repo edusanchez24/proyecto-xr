@@ -41,8 +41,32 @@ func run_checks() -> void:
 	var q3 := station.get_node("Q3") as ElectricalBreaker
 	var cabinet_door := station.get_node("CabinetDoor") as ElectricalCabinetDoor
 	var loto_lock := station.get_node("LOTOLock") as VRGrabbable
+	var meter := station.get_node("Multimeter") as Multimeter
+	var ground_point := station.get_node("GroundPoint") as Area3D
+	var neutral_test_point := station.get_node("NeutralTestPoint") as Area3D
 	var voltage_source := electrical.get_parent().get_node("VoltageSource") as Area3D
+	var phase_l2 := station.get_node("PhaseL2TestPoint") as Area3D
+	var phase_l3 := station.get_node("PhaseL3TestPoint") as Area3D
+	var control_24v := station.get_node("Control24VTestPoint") as Area3D
+	var control_0v := station.get_node("Control0VTestPoint") as Area3D
+	var meter_proof := station.get_node("MeterProofTestPoint") as Area3D
+	var meter_proof_return := station.get_node("MeterProofReturnPoint") as Area3D
+	var fuse_input := station.get_node("FuseF1Input") as Area3D
+	var fuse_output := station.get_node("FuseF1Output") as Area3D
+	var diode_anode := station.get_node("FreewheelDiodeAnode") as Area3D
+	var diode_cathode := station.get_node("FreewheelDiodeCathode") as Area3D
+	var emergency_stop := station.get_node("EmergencyStop") as VRButton
+	var emergency_release := station.get_node("EmergencyRelease") as VRButton
+	var workshop := station.get_node("WorkshopEnhancements") as WorkshopEnhancements
+	var next_fault_button := station.get_node("WorkshopTablet/NextFault") as VRButton
+	var apply_fault_button := station.get_node("WorkshopTablet/ApplyFault") as VRButton
+	var coil_a1 := station.get_node("ContactorCoilA1") as Area3D
+	var coil_a2 := station.get_node("ContactorCoilA2") as Area3D
+	var motor_u1 := station.get_node("MotorU1") as Area3D
+	var motor_u2 := station.get_node("MotorU2") as Area3D
+	var evaluation := station.get_node("EvaluationManager") as EvaluationManager
 	check(electrical.is_main_power_on and is_equal_approx(float(voltage_source.get_meta(&"active_voltage", 0.0)), 220.0), "Electrical station starts energized")
+	check(is_equal_approx(float(control_24v.get_meta(&"active_voltage", 0.0)), 24.0), "Q1 supplies a modeled 24 V DC control rail")
 	check(
 		q1.state == ElectricalBreaker.State.ON
 		and q2.state == ElectricalBreaker.State.ON
@@ -50,49 +74,196 @@ func run_checks() -> void:
 		"Q1, Q2 and Q3 start in the available state"
 	)
 	check(station.has_node("WorkshopTablet") and station.has_node("WorkshopTable"), "3D training tablet and workbench are generated")
+	check(evaluation.current_step == EvaluationManager.Step.OPEN_DOOR, "LOTO evaluation requires opening the cabinet first")
 	cabinet_door.toggle_open()
 	check(cabinet_door.opened, "Electrical cabinet door opens through its hinge controller")
+	check(evaluation.current_step == EvaluationManager.Step.PROVE_METER_BEFORE, "LOTO procedure first requires a meter proving check")
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(meter_proof, meter_proof_return)
+	check(is_equal_approx(meter.get_reading(), 24.0), "The proving unit produces its known 24 V AC reading")
+	check(evaluation.current_step == EvaluationManager.Step.POWER_OFF, "A valid live check permits the isolation step")
 	cabinet_door.toggle_open()
+	electrical._apply_loto()
+	check(electrical.last_hazard.contains("tensión activa"), "LOTO application is rejected while the circuit is energized")
+	meter.set_desktop_probe_targets(voltage_source, ground_point)
+	check(meter.mode == Multimeter.Mode.AC_VOLTAGE, "Multimeter selects AC voltage after OFF")
+	meter.set_desktop_probe_targets(voltage_source, phase_l2)
+	check(is_equal_approx(meter.get_reading(), 380.0), "Two distinct live phases read nominal 380 V AC")
+	meter.set_desktop_probe_targets(control_24v, control_0v)
+	check(meter.lcd_label.text.contains("V DC"), "A 24 V DC rail cannot be misreported as AC")
+	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.DC_VOLTAGE, "Multimeter selects DC voltage after AC voltage")
+	meter.set_desktop_probe_targets(control_24v, control_0v)
+	check(is_equal_approx(meter.get_reading(), 24.0), "Multimeter measures the 24 V DC control supply")
+	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.CONTINUITY, "Multimeter continuity range follows DC voltage")
+	meter.set_desktop_probe_targets(fuse_input, fuse_output)
+	check(meter.lcd_label.text.contains("PELIGRO"), "Continuity testing is rejected while the control rail is energized")
+	meter.cycle_mode()
+	meter.cycle_mode()
+	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.AC_VOLTAGE, "Multimeter cycles back to AC voltage")
+	meter.set_desktop_probe_targets(voltage_source, ground_point)
+	await frames(2)
+	check(electrical.last_hazard.contains("fase energizada"), "Live phase contact without LOTO triggers a safety event")
+	meter.reset_meter()
+	meter.clear_desktop_probe_targets()
 	mccb.use(player.right_hand.hold_point)
 	await frames(2)
+	check(evaluation.current_step == EvaluationManager.Step.MEASURE_ZERO, "Turning MCCB off advances to zero-voltage verification")
 	check(not electrical.is_main_power_on and is_zero_approx(float(voltage_source.get_meta(&"active_voltage", 220.0))), "MCCB interaction must remove voltage from the test point")
+	check(is_zero_approx(float(control_24v.get_meta(&"active_voltage", 24.0))), "Opening MCCB removes the 24 V DC control supply")
 	var vfd := electrical.get_parent().get_node("VFDController") as VFDController
 	vfd.set_frequency(30.0)
 	check(is_equal_approx(vfd.frequency_hz, 30.0), "VFD frequency control")
-	var meter := electrical.get_parent().get_node("Multimeter") as Multimeter
-	var ground_point := electrical.get_parent().get_node("GroundPoint") as Area3D
-	meter.set_desktop_probe_targets(voltage_source, ground_point)
-	check(is_zero_approx(meter.get_reading()), "Desktop probes must read the live de-energized circuit")
+	var run_button := electrical.get_parent().get_node("VFDPanel/Run") as VRButton
+	run_button.use(player.right_hand.hold_point)
+	check(not vfd.running and electrical.last_hazard.contains("MCCB"), "VFD start is rejected without supply")
+	electrical.trigger_hazard("Intento de arranque del VFD con tensión ausente.", "Compruebe MCCB, Q1, Q2 y Q3.")
+	electrical.trigger_hazard("Intento de arranque del VFD con tensión ausente.", "Compruebe MCCB, Q1, Q2 y Q3.")
+	check((station.get_node("WorkshopEnhancements") as WorkshopEnhancements)._coaching_message != "", "Repeated errors reveal additional didactic guidance")
+	electrical._apply_loto()
+	check(not electrical.is_loto_locked and electrical.last_hazard.contains("verificar 0 V"), "LOTO is rejected until zero voltage is verified")
 	meter.cycle_mode()
+	meter.set_desktop_probe_targets(neutral_test_point, ground_point)
+	check(evaluation.current_step == EvaluationManager.Step.MEASURE_ZERO, "Neutral-to-neutral measurement cannot verify a dead phase")
+	meter.set_desktop_probe_targets(voltage_source, ground_point)
+	meter.set_desktop_probe_targets(phase_l2, ground_point)
+	meter.set_desktop_probe_targets(phase_l3, ground_point)
+	check(evaluation.current_step == EvaluationManager.Step.APPLY_LOTO, "LOTO requires zero-voltage checks on all three phases")
+	check(is_zero_approx(meter.get_reading()), "Desktop probes must read the live de-energized circuit")
 	check(meter.mode == Multimeter.Mode.AC_VOLTAGE, "Multimeter selects AC voltage after OFF")
 	check(is_zero_approx(meter.get_reading()), "Multimeter reads 0 V after the MCCB is opened")
 	meter.cycle_mode()
+	meter.cycle_mode()
 	check(meter.mode == Multimeter.Mode.CONTINUITY, "Multimeter continuity mode")
+	check(meter.lcd_label.text.contains("OL"), "Continuity between isolated phase and neutral must read open circuit")
+	meter.set_desktop_probe_targets(neutral_test_point, ground_point)
+	check(meter.lcd_label.text.contains("0.3 Ω"), "Continuity across the same neutral bus must show low resistance")
+	meter.set_desktop_probe_targets(fuse_input, fuse_output)
+	check(meter.lcd_label.text.contains("0.1 Ω"), "A de-energized intact fuse reads low resistance")
+	meter.set_desktop_probe_targets(coil_a1, coil_a2)
+	check(meter.lcd_label.text.contains("38.0 Ω"), "A contactor coil displays its modeled resistance")
+	meter.set_desktop_probe_targets(motor_u1, motor_u2)
+	check(meter.lcd_label.text.contains("1.8 Ω"), "An isolated motor winding displays its modeled resistance")
+	meter.cycle_mode()
+	check(meter.mode == Multimeter.Mode.DIODE_TEST, "Multimeter diode-test range follows continuity")
+	meter.set_desktop_probe_targets(diode_anode, diode_cathode)
+	check(
+		meter.lcd_label.text.contains("0.68 V") and is_equal_approx(meter.get_reading(), 0.68),
+		"An isolated freewheel diode reads its forward voltage"
+	)
+	meter.set_desktop_probe_targets(diode_cathode, diode_anode)
+	check(meter.lcd_label.text.contains("OL"), "A reverse-biased diode reads open circuit")
 	meter.cycle_mode()
 	check(meter.mode == Multimeter.Mode.OFF, "Multimeter cycles back to OFF")
 	meter.clear_desktop_probe_targets()
+	electrical._apply_loto()
+	check(electrical.is_loto_locked, "LOTO is accepted after all phases have been verified dead")
+	check(evaluation.current_step == EvaluationManager.Step.PROVE_METER_AFTER, "The procedure requires a final meter proving check")
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(meter_proof, meter_proof_return)
+	check(evaluation.current_step == EvaluationManager.Step.COMPLETED, "The post-measurement proving check completes LOTO")
+	electrical.reset_system()
+	next_fault_button.use(player.right_hand.hold_point)
+	check(workshop._fault_selection_index == 1, "Tablet fault selector advances to F1 open")
+	apply_fault_button.use(player.right_hand.hold_point)
+	check(electrical.active_fault_scenario == &"f1_open", "Tablet applies the selected F1 fault")
+	check(
+		is_equal_approx(float(fuse_input.get_meta(&"active_voltage", 0.0)), 24.0)
+		and is_zero_approx(float(fuse_output.get_meta(&"active_voltage", 24.0)))
+		and is_zero_approx(float(control_24v.get_meta(&"active_voltage", 24.0))),
+		"An open F1 leaves its input energized but removes protected 24 V DC"
+	)
+	check(not electrical.can_start_vfd(), "An open F1 blocks VFD operation")
+	meter.reset_meter()
+	meter.cycle_mode()
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(control_24v, control_0v)
+	check(is_zero_approx(meter.get_reading()), "An open F1 removes the modeled control voltage")
+	mccb.use(player.right_hand.hold_point)
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(fuse_input, fuse_output)
+	check(meter.lcd_label.text.contains("OL"), "An isolated open F1 reads open circuit")
+	electrical.clear_fault_scenario()
+	electrical.reset_system()
+	electrical.set_fault_scenario(&"l2_open")
+	check(not electrical.can_start_vfd(), "An open L2 phase blocks VFD operation")
+	meter.reset_meter()
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(phase_l2, ground_point)
+	check(is_zero_approx(meter.get_reading()), "An open L2 phase reads 0 V to neutral/earth")
+	meter.set_desktop_probe_targets(voltage_source, phase_l2)
+	check(is_zero_approx(meter.get_reading()), "An open L2 phase produces 0 V in L1-L2")
+	meter.set_desktop_probe_targets(voltage_source, phase_l3)
+	check(is_equal_approx(meter.get_reading(), 380.0), "The unaffected L1-L3 pair remains at 380 V")
+	electrical.clear_fault_scenario()
 	electrical.reset_system()
 	vfd.reset_vfd()
 	vfd.set_frequency(30.0)
 	check(electrical.can_start_vfd(), "VFD startup interlock is satisfied after all breakers are restored")
 	var vfd_reset := electrical.get_parent().get_node("VFDPanel/Reset") as VRButton
+	var contactor_label := electrical.get_parent().get_node("ContactorLabel") as Label3D
 	(electrical.get_parent().get_node("VFDPanel/Run") as VRButton).use(player.right_hand.hold_point)
 	check(vfd.running, "VFD run/stop button")
+	check(contactor_label.text == "CONTACTOR · CERRADO", "VFD run closes the force contactor")
 	(electrical.get_parent().get_node("VFDPanel/Stop") as VRButton).use(player.right_hand.hold_point)
 	check(not vfd.running, "Separate VFD stop button")
+	check(contactor_label.text == "CONTACTOR · ABIERTO", "VFD stop opens the force contactor")
 	vfd_reset.use(player.right_hand.hold_point)
 	check(is_zero_approx(vfd.frequency_hz) and not vfd.running, "VFD reset button")
+	await frames(30)
+	vfd.set_frequency(20.0)
+	run_button.use(player.right_hand.hold_point)
+	check(vfd.running, "VFD runs before emergency-stop test")
+	emergency_stop.use(player.right_hand.hold_point)
+	check(
+		electrical.emergency_stop_active
+		and not vfd.running
+		and is_zero_approx(float(control_24v.get_meta(&"active_voltage", 24.0))),
+		"Emergency stop latches, cuts 24 V DC and stops the VFD"
+	)
+	check(not electrical.can_start_vfd(), "VFD start remains interlocked while emergency stop is latched")
+	vfd_reset.use(player.right_hand.hold_point)
+	check(electrical.last_hazard.contains("emergencia"), "VFD reset is rejected while emergency stop is latched")
+	emergency_release.use(player.right_hand.hold_point)
+	check(
+		not electrical.emergency_stop_active
+		and is_equal_approx(float(control_24v.get_meta(&"active_voltage", 0.0)), 24.0),
+		"Turning the release ring restores control voltage"
+	)
+	vfd.reset_vfd()
+	electrical.set_fault_scenario(&"red_lead_open")
+	meter.reset_meter()
+	meter.cycle_mode()
+	meter.set_desktop_probe_targets(meter_proof, meter_proof_return)
+	check(
+		meter.lcd_label.text.contains("PUNTA ROJA")
+		and is_zero_approx(meter.get_reading()),
+		"An open red lead is detected during the Live-Dead-Live proving check"
+	)
+	electrical.clear_fault_scenario()
+	meter.reset_meter()
 	await frames(30)
 	electrical.reset_system()
 	vfd.reset_vfd()
 	electrical.activate_f002()
 	check(q3.state == ElectricalBreaker.State.TRIP, "F002 trips Q3")
+	vfd_reset.use(player.right_hand.hold_point)
+	check(vfd.fault_active and electrical.last_hazard.contains("Rearme bloqueado"), "VFD reset is rejected before the safe F002 sequence")
 	mccb.use(player.right_hand.hold_point)
+	meter.reset_meter()
 	meter.cycle_mode()
 	meter.set_desktop_probe_targets(voltage_source, ground_point)
+	meter.set_desktop_probe_targets(phase_l2, ground_point)
+	meter.set_desktop_probe_targets(phase_l3, ground_point)
 	check(electrical.f002_step == ElectricalSystemController.F002Step.APPLY_LOTO, "F002 requires zero-voltage verification")
 	electrical._apply_loto()
 	check(electrical.is_loto_locked and electrical.f002_step == ElectricalSystemController.F002Step.REARM_Q3, "F002 accepts LOTO only after isolation and zero volts")
+	run_button.use(player.right_hand.hold_point)
+	check(not vfd.running and electrical.last_hazard.contains("LOTO"), "VFD start is rejected while LOTO is installed")
+	mccb.use(player.right_hand.hold_point)
+	check(mccb.state == ElectricalBreaker.State.OFF and electrical.last_hazard.contains("bloqueo LOTO"), "Installed LOTO mechanically prevents MCCB energization")
 	q3.use(player.right_hand.hold_point)
 	check(q3.state == ElectricalBreaker.State.ON, "F002 rearms Q3 only while locked out")
 	electrical._on_loto_body_exited(loto_lock)
@@ -271,6 +442,7 @@ func run_checks() -> void:
 	await frames(3)
 	var desktop_player := desktop_station.get_node("DesktopFPSPlayer") as DesktopFPSController
 	var desktop_camera := desktop_player.get_node("Camera3D") as Camera3D
+	check(desktop_player.get_node_or_null("Camera3D/ShapeCast3D") is ShapeCast3D, "Desktop aim includes a volumetric fallback cast")
 	check(desktop_camera.current, "Desktop station selects its FPS camera without OpenXR")
 	check(absf(desktop_camera.global_position.y - 1.65) < 0.05, "Desktop FPS camera starts at eye height")
 	check(absf(desktop_player.global_position.z - 1.2) < 0.01, "Desktop FPS player spawns in front of the cabinet")

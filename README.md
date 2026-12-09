@@ -29,6 +29,7 @@ El helper acepta `-GodotPath` o `GODOT_PATH`. La instalación local está en `X:
 | Giro / mirar | Stick derecho horizontal | Ratón |
 | Tomar / soltar / usar | Grip y gatillo | Clic izquierdo |
 | Modo multímetro / colocar candado LOTO | — | E mientras sostienes el objeto |
+| Referencia de medida | — | T cicla N/PE, fases y puntos de continuidad |
 | Medir con el multímetro | Acercar las puntas | Clic derecho o F mientras lo sostienes |
 | Mirar / agacharse | Movimiento físico del visor | Ratón para mirar |
 | Liberar / capturar ratón | — | Esc |
@@ -47,9 +48,18 @@ Estaciones identificadas y panel de progreso:
 - Encaje de la llave verde: soltarla en el aro bloquea el objeto y abre la puerta; retirarla cierra la puerta.
 - Suelo, rampa y plataforma para locomoción. Arco y marcador de teletransporte: verde válido, rojo bloqueado.
 - Reinicio de objetos, jugador, puerta, encaje y progreso sin recargar la escena.
-- Estación eléctrica LOTO: desenergización del MCCB, medición de 0.0 V AC con multímetro, colocación del candado y panel VFD básico de frecuencia/marcha; los intentos inseguros generan retroalimentación crítica.
+- Estación eléctrica LOTO: prueba del multímetro antes y después, MCCB OFF, verificación de 0 V en L1/L2/L3 contra N/PE y colocación del candado; los intentos inseguros generan retroalimentación crítica.
 
-La estación eléctrica incluye una puerta abatible, MCCB y disyuntores Q1–Q3, terminales de prueba, barras N/PE, contactor, piloto de disponibilidad, VFD con pantalla y mandos separados, y rotor de motor animado. La tablet 3D permite seleccionar LOTO, operación del VFD o diagnóstico F002; su checklist muestra el estado del circuito y la acción correctiva. En escritorio, el HUD muestra el objeto apuntado y las teclas; el controlador FPS se elimina si OpenXR ya está inicializado.
+La estación eléctrica incluye una puerta abatible, MCCB y disyuntores Q1–Q3, terminales de prueba L1/L2/L3, control de 24 V DC, barras N/PE, puntos de continuidad para F1, bobina, devanados y un diodo de rueda libre, contactor, piloto, VFD y motor animado. El multímetro modela V~ AC, V DC, continuidad y prueba de diodos (caída directa nominal de 0,68 V y OL en inversa, solo en circuito desenergizado). La tablet permite seleccionar fallas F002, F1 abierto, L2 abierta o punta roja abierta; la seta física enclavable corta el control de 24 V DC y exige girar el aro para rearmar. La carcasa del multímetro, el gabinete, las canaletas, los rieles, la señalética y la iluminación de techo usan geometría/materiales de bajo coste; el VFD advierte que su salida PWM requiere un instrumento apropiado.
+
+La tablet 3D permite seleccionar LOTO, operación del VFD o diagnóstico F002; su checklist muestra estado, cronómetro, diagnóstico y próxima acción. La práctica LOTO exige probar el instrumento, abrir la puerta, cortar el MCCB, medir 0 V en las tres fases contra N/PE, aplicar el candado y volver a probarlo. La medición de corriente no está simulada: el borne 10 A advierte que el amperímetro debe insertarse en serie, nunca ponerse en paralelo. En escritorio, el HUD muestra el objetivo y las teclas; el controlador FPS se elimina si OpenXR está inicializado. El modo Mobile/OpenXR permanece configurado, pero las nuevas escenas, compilación y exportación deben validarse con Godot 4.7.2 y hardware antes de afirmar compatibilidad de runtime.
+
+### Progresión didáctica sugerida
+
+- **Ingeniería Eléctrica:** comparar L1–L2, L2–L3 y L1–L3 para localizar pérdida de L2; aislar y verificar F1 mediante continuidad; comprobar Live-Dead-Live cuando una punta está abierta; comparar resistencias U/V/W; observar polaridad directa/inversa del diodo de rueda libre.
+- **Automatización y Robótica:** rastrear la alimentación de mando 24 V DC antes/después de F1 y la seta; verificar continuidad de Start/Stop, paro de emergencia NC y retención 13–14 NO; separar habilitación digital del VFD de la consigna analógica 0–10 V.
+- **Retroalimentación gradual:** tras errores repetidos, presentar una pista con bornes, escala y orden de aislamiento; no entregar la lectura correcta antes de que el estudiante elija rango, puntos de prueba y referencias.
+- **Seguridad:** continuidad/diodos solo con circuito aislado y ausencia de tensión verificada. Un fusible de entrada 10 A abierto normalmente no se detecta midiendo tensión V~; la práctica de Live-Dead-Live usa una punta abierta para que la comprobación sea eléctricamente significativa.
 
 ## Organización
 

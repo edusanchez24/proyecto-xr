@@ -14,9 +14,9 @@
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
 resource_local_to_scene = true
-albedo_color = Color(0.12, 0.13, 0.15, 1)
-metallic = 0.35
-roughness = 0.7
+albedo_color = Color(0.19, 0.22, 0.24, 1)
+metallic = 0.68
+roughness = 0.48
 
 [sub_resource type="BoxMesh" id="PanelMesh"]
 size = Vector3(2.8, 2.2, 0.16)
@@ -87,8 +87,149 @@ size = Vector3(0.5, 0.65, 0.18)
 [sub_resource type="BoxShape3D" id="MeterShape"]
 size = Vector3(0.5, 0.65, 0.18)
 
+[sub_resource type="StandardMaterial3D" id="MeterBootMaterial"]
+albedo_color = Color(0.88, 0.39, 0.035, 1)
+metallic = 0.0
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="MeterBootMesh"]
+size = Vector3(0.56, 0.71, 0.19)
+
+[sub_resource type="StandardMaterial3D" id="MeterFaceMaterial"]
+albedo_color = Color(0.075, 0.09, 0.095, 1)
+metallic = 0.12
+roughness = 0.68
+
+[sub_resource type="BoxMesh" id="MeterFaceMesh"]
+size = Vector3(0.47, 0.62, 0.17)
+
+[sub_resource type="StandardMaterial3D" id="MeterPortRedMaterial"]
+albedo_color = Color(0.85, 0.08, 0.04, 1)
+metallic = 0.4
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="MeterPortBlackMaterial"]
+albedo_color = Color(0.035, 0.045, 0.05, 1)
+metallic = 0.45
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="MeterPortWarningMaterial"]
+albedo_color = Color(0.95, 0.63, 0.04, 1)
+metallic = 0.3
+roughness = 0.44
+
+[sub_resource type="CylinderMesh" id="MeterPortMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 0.035
+
+[sub_resource type="CylinderMesh" id="MeterDialMesh"]
+top_radius = 0.095
+bottom_radius = 0.095
+height = 0.055
+
+[sub_resource type="CylinderMesh" id="ProbeHandleMesh"]
+top_radius = 0.018
+bottom_radius = 0.024
+height = 0.15
+
+[sub_resource type="CylinderMesh" id="ProbeTipMesh"]
+top_radius = 0.006
+bottom_radius = 0.012
+height = 0.055
+
+[sub_resource type="BoxMesh" id="LCDBezelMesh"]
+size = Vector3(0.43, 0.25, 0.035)
+
+[sub_resource type="BoxMesh" id="MeterStandMesh"]
+size = Vector3(0.34, 0.14, 0.035)
+
+[sub_resource type="StandardMaterial3D" id="GutterMaterial"]
+albedo_color = Color(0.17, 0.22, 0.25, 1)
+metallic = 0.18
+roughness = 0.78
+
+[sub_resource type="BoxMesh" id="MountingPlateMesh"]
+size = Vector3(2.55, 1.86, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="MountingPlateMaterial"]
+albedo_color = Color(0.47, 0.51, 0.52, 1)
+metallic = 0.72
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="EmergencyRedMaterial"]
+albedo_color = Color(0.82, 0.025, 0.02, 1)
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="EmergencyYellowMaterial"]
+albedo_color = Color(0.95, 0.65, 0.035, 1)
+metallic = 0.16
+roughness = 0.52
+
+[sub_resource type="SphereMesh" id="EmergencyMushroomMesh"]
+radius = 0.105
+height = 0.12
+
+[sub_resource type="TorusMesh" id="EmergencyRingMesh"]
+inner_radius = 0.095
+outer_radius = 0.12
+
+[sub_resource type="BoxMesh" id="CableSlotMesh"]
+size = Vector3(0.035, 0.075, 0.018)
+
+[sub_resource type="StandardMaterial3D" id="CableSlotMaterial"]
+albedo_color = Color(0.055, 0.075, 0.085, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="PanelWireMesh"]
+size = Vector3(0.018, 0.34, 0.018)
+
+[sub_resource type="StandardMaterial3D" id="WireL1Material"]
+albedo_color = Color(0.09, 0.085, 0.08, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireL2Material"]
+albedo_color = Color(0.32, 0.16, 0.08, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireL3Material"]
+albedo_color = Color(0.42, 0.43, 0.45, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireControlMaterial"]
+albedo_color = Color(0.82, 0.09, 0.045, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireReturnMaterial"]
+albedo_color = Color(0.08, 0.2, 0.72, 1)
+roughness = 0.7
+
+[sub_resource type="CylinderMesh" id="DoorLockMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 0.025
+
+[sub_resource type="BoxMesh" id="DoorPocketMesh"]
+size = Vector3(0.42, 0.32, 0.035)
+
+[sub_resource type="StandardMaterial3D" id="DoorSealMaterial"]
+albedo_color = Color(0.045, 0.055, 0.06, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="DoorSealVerticalMesh"]
+size = Vector3(0.025, 1.9, 0.02)
+
+[sub_resource type="BoxMesh" id="DoorSealHorizontalMesh"]
+size = Vector3(2.5, 0.025, 0.02)
+
 [sub_resource type="SphereShape3D" id="ProbeShape"]
 radius = 0.11
+
+[sub_resource type="SphereShape3D" id="DesktopAimShape"]
+radius = 0.06
+
+[sub_resource type="SphereShape3D" id="PEProbeShape"]
+radius = 0.075
 
 [sub_resource type="StandardMaterial3D" id="VFDMaterial"]
 resource_local_to_scene = true
@@ -144,6 +285,11 @@ albedo_color = Color(0.12, 0.68, 0.2, 1)
 metallic = 0.5
 roughness = 0.4
 
+[sub_resource type="StandardMaterial3D" id="CopperMaterial"]
+albedo_color = Color(0.72, 0.36, 0.15, 1)
+metallic = 0.88
+roughness = 0.28
+
 [sub_resource type="StandardMaterial3D" id="DoorMaterial"]
 albedo_color = Color(0.27, 0.31, 0.34, 1)
 metallic = 0.85
@@ -196,6 +342,11 @@ height = 0.14
 top_radius = 0.24
 bottom_radius = 0.24
 height = 0.6
+
+[sub_resource type="CylinderMesh" id="MotorConduitMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 0.9
 
 [sub_resource type="StandardMaterial3D" id="MotorMaterial"]
 albedo_color = Color(0.22, 0.28, 0.32, 1)
@@ -252,22 +403,47 @@ mesh = SubResource("FrameMesh")
 [node name="CollisionShape" type="CollisionShape3D" parent="CabinetFrameRight"]
 shape = SubResource("FrameShape")
 
+[node name="MountingPlate" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.105)
+material_override = SubResource("MountingPlateMaterial")
+mesh = SubResource("MountingPlateMesh")
+
 [node name="UpperCableGutter" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.96, 0.12)
-material_override = SubResource("RailMaterial")
+material_override = SubResource("GutterMaterial")
 mesh = SubResource("GutterMesh")
 
 [node name="LeftCableGutter" type="MeshInstance3D" parent="."]
 position = Vector3(-1.23, -0.02, 0.12)
 rotation = Vector3(0, 0, 1.5708)
-material_override = SubResource("RailMaterial")
+material_override = SubResource("GutterMaterial")
 mesh = SubResource("GutterMesh")
 
 [node name="RightCableGutter" type="MeshInstance3D" parent="."]
 position = Vector3(1.23, -0.02, 0.12)
 rotation = Vector3(0, 0, 1.5708)
-material_override = SubResource("RailMaterial")
+material_override = SubResource("GutterMaterial")
 mesh = SubResource("GutterMesh")
+
+[node name="UpperGutterSlot1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.88, 0.96, 0.214)
+material_override = SubResource("CableSlotMaterial")
+mesh = SubResource("CableSlotMesh")
+
+[node name="UpperGutterSlot2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.3, 0.96, 0.214)
+material_override = SubResource("CableSlotMaterial")
+mesh = SubResource("CableSlotMesh")
+
+[node name="UpperGutterSlot3" type="MeshInstance3D" parent="."]
+position = Vector3(0.3, 0.96, 0.214)
+material_override = SubResource("CableSlotMaterial")
+mesh = SubResource("CableSlotMesh")
+
+[node name="UpperGutterSlot4" type="MeshInstance3D" parent="."]
+position = Vector3(0.88, 0.96, 0.214)
+material_override = SubResource("CableSlotMaterial")
+mesh = SubResource("CableSlotMesh")
 
 [node name="Rail" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.15, 0.12)
@@ -394,11 +570,70 @@ text = "OFF"
 font_size = 18
 outline_size = 4
 
+[node name="WireL1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.83, 0.12, 0.29)
+material_override = SubResource("WireL1Material")
+mesh = SubResource("PanelWireMesh")
+
+[node name="WireL2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.75, 0.12, 0.29)
+material_override = SubResource("WireL2Material")
+mesh = SubResource("PanelWireMesh")
+
+[node name="WireL3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.67, 0.12, 0.29)
+material_override = SubResource("WireL3Material")
+mesh = SubResource("PanelWireMesh")
+
+[node name="WireControl24V" type="MeshInstance3D" parent="."]
+position = Vector3(0.45, -0.42, 0.29)
+material_override = SubResource("WireControlMaterial")
+mesh = SubResource("PanelWireMesh")
+
+[node name="WireControl0V" type="MeshInstance3D" parent="."]
+position = Vector3(0.52, -0.42, 0.29)
+material_override = SubResource("WireReturnMaterial")
+mesh = SubResource("PanelWireMesh")
+
+[node name="EmergencyStop" parent="." instance=ExtResource("7_button")]
+position = Vector3(1.15, 0.58, 0.38)
+collision_layer = 8
+collision_mask = 0
+caption = "EMERGENCIA · PRESIONAR"
+active_color = Color(0.9, 0.025, 0.02, 1)
+inactive_color = Color(0.45, 0.035, 0.025, 1)
+
+[node name="MushroomHead" type="MeshInstance3D" parent="EmergencyStop"]
+position = Vector3(0, 0, 0.085)
+material_override = SubResource("EmergencyRedMaterial")
+mesh = SubResource("EmergencyMushroomMesh")
+
+[node name="EmergencyStateLabel" type="Label3D" parent="."]
+position = Vector3(1.15, 0.34, 0.4)
+pixel_size = 0.0016
+text = "EMERGENCIA · REARMADA"
+font_size = 16
+outline_size = 4
+
+[node name="EmergencyRelease" parent="." instance=ExtResource("7_button")]
+position = Vector3(1.15, 0.12, 0.38)
+collision_layer = 8
+collision_mask = 0
+caption = "GIRAR · DESENCLAVAR"
+active_color = Color(0.92, 0.6, 0.02, 1)
+inactive_color = Color(0.28, 0.3, 0.31, 1)
+
+[node name="RingVisual" type="MeshInstance3D" parent="EmergencyRelease"]
+position = Vector3(0, 0, 0.085)
+material_override = SubResource("EmergencyYellowMaterial")
+mesh = SubResource("EmergencyRingMesh")
+
 [node name="VoltageSource" type="Area3D" parent="." groups=["voltage_source"]]
 position = Vector3(-0.05, -0.7, 0.25)
 collision_layer = 32
 collision_mask = 0
 monitorable = true
+metadata/electrical_net = &"phase_l1"
 
 [node name="Visual" type="MeshInstance3D" parent="VoltageSource"]
 material_override = SubResource("SourceMaterial")
@@ -412,6 +647,7 @@ position = Vector3(0.45, -0.92, 0.25)
 collision_layer = 32
 collision_mask = 0
 monitorable = true
+metadata/electrical_net = &"neutral"
 
 [node name="Visual" type="MeshInstance3D" parent="GroundPoint"]
 material_override = SubResource("GroundMaterial")
@@ -419,6 +655,41 @@ mesh = SubResource("GroundMesh")
 
 [node name="CollisionShape" type="CollisionShape3D" parent="GroundPoint"]
 shape = SubResource("GroundShape")
+
+[node name="NeutralTestPoint" type="Area3D" parent="." groups=["ground_point", "continuity_point"]]
+position = Vector3(0.78, -0.92, 0.25)
+collision_layer = 32
+collision_mask = 0
+monitorable = true
+metadata/electrical_net = &"neutral"
+
+[node name="Visual" type="MeshInstance3D" parent="NeutralTestPoint"]
+material_override = SubResource("NeutralMaterial")
+mesh = SubResource("GroundMesh")
+
+[node name="CollisionShape" type="CollisionShape3D" parent="NeutralTestPoint"]
+shape = SubResource("GroundShape")
+
+[node name="EarthTestPoint" type="Area3D" parent="." groups=["ground_point"]]
+position = Vector3(0.84, -1.05, 0.25)
+collision_layer = 32
+collision_mask = 0
+monitorable = true
+metadata/electrical_net = &"protective_earth"
+
+[node name="Visual" type="MeshInstance3D" parent="EarthTestPoint"]
+material_override = SubResource("EarthMaterial")
+mesh = SubResource("GroundMesh")
+
+[node name="CollisionShape" type="CollisionShape3D" parent="EarthTestPoint"]
+shape = SubResource("PEProbeShape")
+
+[node name="NeutralTestPointLabel" type="Label3D" parent="."]
+position = Vector3(0.78, -0.43, 0.24)
+pixel_size = 0.0015
+text = "PRUEBA CONTINUIDAD N"
+font_size = 14
+outline_size = 3
 
 [node name="L1Label" type="Label3D" parent="."]
 position = Vector3(-0.05, -0.43, 0.24)
@@ -430,9 +701,16 @@ outline_size = 4
 [node name="NeutralLabel" type="Label3D" parent="."]
 position = Vector3(0.45, -0.43, 0.24)
 pixel_size = 0.002
-text = "N / PE"
+text = "N · NEUTRO"
 font_size = 18
 outline_size = 4
+
+[node name="EarthBusLabel" type="Label3D" parent="."]
+position = Vector3(0.72, -1.28, 0.24)
+pixel_size = 0.0017
+text = "PE · TIERRA"
+font_size = 16
+outline_size = 3
 
 [node name="NeutralBus" type="StaticBody3D" parent="."]
 position = Vector3(0.45, -0.92, 0.18)
@@ -440,7 +718,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="Visual" type="MeshInstance3D" parent="NeutralBus"]
-material_override = SubResource("NeutralMaterial")
+material_override = SubResource("CopperMaterial")
 mesh = SubResource("BusMesh")
 
 [node name="CollisionShape" type="CollisionShape3D" parent="NeutralBus"]
@@ -452,7 +730,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="Visual" type="MeshInstance3D" parent="EarthBus"]
-material_override = SubResource("EarthMaterial")
+material_override = SubResource("CopperMaterial")
 mesh = SubResource("BusMesh")
 
 [node name="CollisionShape" type="CollisionShape3D" parent="EarthBus"]
@@ -473,7 +751,7 @@ shape = SubResource("ContactorShape")
 [node name="ContactorLabel" type="Label3D" parent="."]
 position = Vector3(1.12, -0.2, 0.24)
 pixel_size = 0.002
-text = "CONTACTOR"
+text = "CONTACTOR · ABIERTO"
 font_size = 18
 outline_size = 4
 
@@ -606,6 +884,12 @@ text = "MOTOR TRIFÁSICO"
 font_size = 20
 outline_size = 4
 
+[node name="MotorConduit" type="MeshInstance3D" parent="."]
+position = Vector3(1.55, -0.62, 0.5)
+rotation = Vector3(0, 0, 1.5708)
+material_override = SubResource("RailMaterial")
+mesh = SubResource("MotorConduitMesh")
+
 [node name="LOTOReceiver" type="Area3D" parent="."]
 position = Vector3(-1.05, -0.18, 0.32)
 collision_layer = 16
@@ -638,8 +922,8 @@ mesh = SubResource("TagMesh")
 [node name="LockTagLabel" type="Label3D" parent="LOTOLock"]
 position = Vector3(0, -0.2, 0.092)
 pixel_size = 0.0007
-text = "PELIGRO\nNO ENERGIZAR"
-font_size = 14
+text = "PELIGRO - NO ENERGIZAR / PERSONAL TRABAJANDO"
+font_size = 12
 outline_size = 2
 
 [node name="Multimeter" parent="." instance=ExtResource("5_grabbable")]
@@ -651,6 +935,7 @@ display_name = "Multímetro"
 color = Color(0.1, 0.12, 0.14, 1)
 item_id = &"multimeter"
 display_label = NodePath("Display")
+mode_label = NodePath("ModeLabel")
 red_probe_area = NodePath("RedProbe")
 black_probe_area = NodePath("BlackProbe")
 lcd_viewport = NodePath("LCDViewport")
@@ -663,10 +948,25 @@ red_cable_start = NodePath("RedCableStart")
 black_cable_start = NodePath("BlackCableStart")
 red_cable = NodePath("RedCable")
 black_cable = NodePath("BlackCable")
+voltage_port = NodePath("PortVOM")
+current_port = NodePath("Port10A")
+common_port = NodePath("PortCOM")
+
+[node name="ProtectiveBoot" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(0, 0, 0.005)
+material_override = SubResource("MeterBootMaterial")
+mesh = SubResource("MeterBootMesh")
 
 [node name="MeterVisual" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(0, 0, 0.02)
+material_override = SubResource("MeterFaceMaterial")
+mesh = SubResource("MeterFaceMesh")
+
+[node name="RearStand" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(0, -0.22, -0.105)
+rotation = Vector3(0.45, 0, 0)
 material_override = SubResource("MeterMaterial")
-mesh = SubResource("MeterMesh")
+mesh = SubResource("MeterStandMesh")
 
 [node name="MeterCollision" type="CollisionShape3D" parent="Multimeter"]
 shape = SubResource("MeterShape")
@@ -700,28 +1000,101 @@ vertical_alignment = 1
 text = "--- V AC"
 
 [node name="LCDScreen" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, 0.14, 0.095)
+position = Vector3(0, 0.14, 0.13)
 mesh = SubResource("LCDMesh")
 
+[node name="LCDBezel" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(0, 0.14, 0.105)
+material_override = SubResource("MeterMaterial")
+mesh = SubResource("LCDBezelMesh")
+
 [node name="SelectorKnob" type="Node3D" parent="Multimeter"]
-position = Vector3(0, -0.08, 0.105)
+position = Vector3(0, -0.085, 0.12)
 
 [node name="Knob" type="MeshInstance3D" parent="Multimeter/SelectorKnob"]
 rotation = Vector3(1.5708, 0, 0)
-material_override = SubResource("RailMaterial")
-mesh = SubResource("RotorHubMesh")
+material_override = SubResource("MeterMaterial")
+mesh = SubResource("MeterDialMesh")
 
 [node name="SelectorPointer" type="MeshInstance3D" parent="Multimeter/SelectorKnob"]
-position = Vector3(0, 0.08, 0)
+position = Vector3(0, 0.06, 0.038)
 material_override = SubResource("SourceMaterial")
 mesh = SubResource("SelectorPointerMesh")
 
+[node name="ModeOFF" type="Label3D" parent="Multimeter"]
+position = Vector3(0, 0.075, 0.12)
+pixel_size = 0.0008
+text = "OFF"
+font_size = 12
+outline_size = 2
+
+[node name="ModeAC" type="Label3D" parent="Multimeter"]
+position = Vector3(0.145, -0.025, 0.12)
+pixel_size = 0.0008
+text = "V~"
+font_size = 12
+outline_size = 2
+
+[node name="ModeDC" type="Label3D" parent="Multimeter"]
+position = Vector3(0.12, -0.18, 0.12)
+pixel_size = 0.0008
+text = "V DC"
+font_size = 11
+outline_size = 2
+
+[node name="ModeContinuity" type="Label3D" parent="Multimeter"]
+position = Vector3(-0.15, -0.18, 0.12)
+pixel_size = 0.0008
+text = "Ω / CONT"
+font_size = 11
+outline_size = 2
+
+[node name="ModeDiode" type="Label3D" parent="Multimeter"]
+position = Vector3(-0.16, -0.025, 0.12)
+pixel_size = 0.0008
+text = "DIODO"
+font_size = 11
+outline_size = 2
+
 [node name="ModeLabel" type="Label3D" parent="Multimeter"]
-position = Vector3(0, -0.2, 0.1)
+position = Vector3(0, -0.255, 0.13)
 pixel_size = 0.001
-text = "OFF · V~ AC · CONTINUIDAD"
-font_size = 16
+text = "OFF · V~ AC · V DC · Ω · DIODO"
+font_size = 12
 outline_size = 3
+
+[node name="MeterPortsLabel" type="Label3D" parent="Multimeter"]
+position = Vector3(0, -0.315, 0.13)
+pixel_size = 0.001
+text = "10A · VΩmA · COM"
+font_size = 12
+outline_size = 3
+
+[node name="Port10A" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(-0.15, -0.28, 0.12)
+rotation = Vector3(1.5708, 0, 0)
+material_override = SubResource("MeterPortWarningMaterial")
+mesh = SubResource("MeterPortMesh")
+
+[node name="PortVOM" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(0, -0.28, 0.12)
+rotation = Vector3(1.5708, 0, 0)
+material_override = SubResource("MeterPortRedMaterial")
+mesh = SubResource("MeterPortMesh")
+
+[node name="PortCOM" type="MeshInstance3D" parent="Multimeter"]
+position = Vector3(0.15, -0.28, 0.12)
+rotation = Vector3(1.5708, 0, 0)
+material_override = SubResource("MeterPortBlackMaterial")
+mesh = SubResource("MeterPortMesh")
+
+[node name="SeriesWarning" type="Label3D" parent="Multimeter"]
+position = Vector3(-0.12, -0.35, 0.12)
+pixel_size = 0.00065
+modulate = Color(1, 0.72, 0.14, 1)
+text = "10 A · SOLO EN SERIE"
+font_size = 10
+outline_size = 2
 
 [node name="RedProbe" type="Area3D" parent="Multimeter"]
 position = Vector3(-0.2, -0.4, 0)
@@ -733,8 +1106,16 @@ monitoring = true
 shape = SubResource("ProbeShape")
 
 [node name="TipVisual" type="MeshInstance3D" parent="Multimeter/RedProbe"]
+position = Vector3(0, 0, 0.18)
+rotation = Vector3(1.5708, 0, 0)
 material_override = SubResource("SourceMaterial")
-mesh = SubResource("SourceMesh")
+mesh = SubResource("ProbeTipMesh")
+
+[node name="HandleVisual" type="MeshInstance3D" parent="Multimeter/RedProbe"]
+position = Vector3(0, 0, 0.105)
+rotation = Vector3(1.5708, 0, 0)
+material_override = SubResource("MeterPortRedMaterial")
+mesh = SubResource("ProbeHandleMesh")
 
 [node name="BlackProbe" type="Area3D" parent="Multimeter"]
 position = Vector3(0.2, -0.4, 0)
@@ -746,14 +1127,22 @@ monitoring = true
 shape = SubResource("ProbeShape")
 
 [node name="TipVisual" type="MeshInstance3D" parent="Multimeter/BlackProbe"]
+position = Vector3(0, 0, 0.18)
+rotation = Vector3(1.5708, 0, 0)
 material_override = SubResource("MeterMaterial")
-mesh = SubResource("SourceMesh")
+mesh = SubResource("ProbeTipMesh")
+
+[node name="HandleVisual" type="MeshInstance3D" parent="Multimeter/BlackProbe"]
+position = Vector3(0, 0, 0.105)
+rotation = Vector3(1.5708, 0, 0)
+material_override = SubResource("MeterPortBlackMaterial")
+mesh = SubResource("ProbeHandleMesh")
 
 [node name="RedCableStart" type="Marker3D" parent="Multimeter"]
-position = Vector3(-0.15, -0.27, 0.04)
+position = Vector3(0, -0.29, 0.12)
 
 [node name="BlackCableStart" type="Marker3D" parent="Multimeter"]
-position = Vector3(0.15, -0.27, 0.04)
+position = Vector3(0.15, -0.29, 0.12)
 
 [node name="RedCable" type="MeshInstance3D" parent="Multimeter"]
 
@@ -763,6 +1152,7 @@ script = ExtResource("3_evaluation")
 system_controller = NodePath("..")
 multimeter = NodePath("../Multimeter")
 status_label = NodePath("../Status")
+cabinet_door = NodePath("../CabinetDoor")
 
 [node name="Status" type="Label3D" parent="."]
 position = Vector3(0, 1.65, 0.1)
@@ -811,6 +1201,44 @@ text = "PELIGRO\nRIESGO ELÉCTRICO\n380 V"
 font_size = 22
 outline_size = 5
 
+[node name="DoorSealLeft" type="MeshInstance3D" parent="CabinetDoor"]
+position = Vector3(0.05, 1.1, 0.047)
+material_override = SubResource("DoorSealMaterial")
+mesh = SubResource("DoorSealVerticalMesh")
+
+[node name="DoorSealRight" type="MeshInstance3D" parent="CabinetDoor"]
+position = Vector3(2.63, 1.1, 0.047)
+material_override = SubResource("DoorSealMaterial")
+mesh = SubResource("DoorSealVerticalMesh")
+
+[node name="DoorSealTop" type="MeshInstance3D" parent="CabinetDoor"]
+position = Vector3(1.34, 2.15, 0.047)
+material_override = SubResource("DoorSealMaterial")
+mesh = SubResource("DoorSealHorizontalMesh")
+
+[node name="DoorSealBottom" type="MeshInstance3D" parent="CabinetDoor"]
+position = Vector3(1.34, 0.05, 0.047)
+material_override = SubResource("DoorSealMaterial")
+mesh = SubResource("DoorSealHorizontalMesh")
+
+[node name="DoorLock" type="MeshInstance3D" parent="CabinetDoor"]
+position = Vector3(2.48, 1.8, 0.085)
+rotation = Vector3(1.5708, 0, 0)
+material_override = SubResource("RailMaterial")
+mesh = SubResource("DoorLockMesh")
+
+[node name="DrawingPocket" type="MeshInstance3D" parent="CabinetDoor"]
+position = Vector3(0.68, 0.62, 0.055)
+material_override = SubResource("PanelMaterial")
+mesh = SubResource("DoorPocketMesh")
+
+[node name="DrawingPocketLabel" type="Label3D" parent="CabinetDoor"]
+position = Vector3(0.68, 0.62, 0.078)
+pixel_size = 0.001
+text = "PORTAPLANOS"
+font_size = 12
+outline_size = 2
+
 [node name="DoorState" type="Label3D" parent="."]
 position = Vector3(-0.7, 0.96, 0.42)
 pixel_size = 0.002
@@ -843,6 +1271,13 @@ current = false
 target_position = Vector3(0, 0, -4)
 collision_mask = 59
 collide_with_areas = true
+
+[node name="ShapeCast3D" type="ShapeCast3D" parent="DesktopFPSPlayer/Camera3D"]
+shape = SubResource("DesktopAimShape")
+target_position = Vector3(0, 0, -4)
+collision_mask = 59
+collide_with_areas = true
+margin = 0.01
 
 [node name="HoldAnchor" type="Marker3D" parent="DesktopFPSPlayer/Camera3D"]
 position = Vector3(0.3, -0.25, -0.65)

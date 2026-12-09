@@ -70,7 +70,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if motor_rotor != null and output_frequency_hz > 0.0:
-		motor_rotor.rotation.z = wrapf(motor_rotor.rotation.z + TAU * output_frequency_hz * delta / 30.0, 0.0, TAU)
+		# A four-pole motor turns at half the electrical frequency in revolutions per second.
+		motor_rotor.rotation.z = wrapf(motor_rotor.rotation.z + TAU * output_frequency_hz * delta / 2.0, 0.0, TAU)
 	_update_motor_sound()
 
 func _increase_frequency() -> void:
@@ -121,7 +122,7 @@ func _request_reset() -> void:
 			system_controller.call(
 				"trigger_hazard",
 				block_reason,
-				"Complete la secuencia F002: MCCB OFF, 0 V, LOTO, Q3 ON, retire LOTO y vuelva a energizar."
+				"Energice el MCCB, restaure Q1, Q2 y Q3 a ON, retire LOTO y complete la secuencia F002 antes de rearmar."
 			)
 			return
 	reset_vfd()
@@ -185,6 +186,7 @@ func _update_motor_sound() -> void:
 		return
 	if not _audio_player.playing:
 		_audio_player.play()
+	_audio_player.volume_db = lerpf(-38.0, -18.0, clampf(output_frequency_hz / maximum_frequency_hz, 0.0, 1.0))
 	var playback := _audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	if playback == null:
 		return
