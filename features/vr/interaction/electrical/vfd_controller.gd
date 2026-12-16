@@ -64,6 +64,10 @@ func _physics_process(delta: float) -> void:
 		_stop_immediately()
 		return
 	var target_frequency := frequency_hz if running else 0.0
+	if system_controller != null:
+		var analog_open := bool(system_controller.call("get_scenario_var", &"vfd_analog_ref_open", false))
+		if analog_open:
+			target_frequency = 0.0
 	var ramp_rate := acceleration_rate_hz_per_second if target_frequency > output_frequency_hz else deceleration_rate_hz_per_second
 	output_frequency_hz = move_toward(output_frequency_hz, target_frequency, ramp_rate * delta)
 	if is_zero_approx(output_frequency_hz):

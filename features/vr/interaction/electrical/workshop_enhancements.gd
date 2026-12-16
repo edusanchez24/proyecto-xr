@@ -49,6 +49,29 @@ var _coaching_message: String = ""
 var _coaching_attempt: int = 0
 var _meter_proven_before: bool = false
 var _meter_proven_after: bool = false
+var _scenario_ids: Array[StringName] = [
+	&"nominal",
+	&"f002_trip",
+	&"false_zero_probe",
+	&"f1_blown_live_power",
+	&"km1_welded",
+	&"floating_pe",
+	&"analog_ref_open"
+]
+var _scenario_index: int = 0
+var _scenario_previous_button: VRButton
+var _scenario_apply_button: VRButton
+var _scenario_next_button: VRButton
+var _random_exam_button: VRButton
+var _repair_probe_button: VRButton
+var _repair_f1_button: VRButton
+var _repair_km1_button: VRButton
+var _repair_pe_button: VRButton
+var _repair_analog_button: VRButton
+var _repair_f002_button: VRButton
+var _exam_hidden: bool = false
+var _exam_reveal_name: String = ""
+var _exam_completed: bool = false
 
 func _ready() -> void:
 	_build_tablet()
@@ -66,7 +89,8 @@ func _ready() -> void:
 	_update_tablet()
 
 func _process(delta: float) -> void:
-	elapsed_seconds += delta
+	if not _exam_completed:
+		elapsed_seconds += delta
 	_ui_refresh_time -= delta
 	if _ui_refresh_time <= 0.0:
 		_ui_refresh_time = 0.25
@@ -163,12 +187,32 @@ func _build_tablet() -> void:
 	_fault_apply_button = _add_tablet_button(tablet, "ApplyFault", "APLICAR", Vector3(-0.3, -0.55, 0.1))
 	_fault_next_button = _add_tablet_button(tablet, "NextFault", "FALLA >", Vector3(0.3, -0.55, 0.1))
 	_reset_button = _add_tablet_button(tablet, "ResetPractice", "REINICIAR", Vector3(0.9, -0.55, 0.1))
+	_scenario_previous_button = _add_tablet_button(tablet, "ScenarioPrevious", "< ESCENARIO", Vector3(-0.9, -0.82, 0.1))
+	_scenario_apply_button = _add_tablet_button(tablet, "ScenarioApply", "APLICAR ESC.", Vector3(-0.3, -0.82, 0.1))
+	_scenario_next_button = _add_tablet_button(tablet, "ScenarioNext", "ESCENARIO >", Vector3(0.3, -0.82, 0.1))
+	_random_exam_button = _add_tablet_button(tablet, "RandomExam", "EXAMEN ALEATORIO", Vector3(0.9, -0.82, 0.1))
+	_repair_probe_button = _add_tablet_button(tablet, "RepairProbe", "REEMPLAZAR PUNTAS", Vector3(-0.98, -1.08, 0.1))
+	_repair_f1_button = _add_tablet_button(tablet, "RepairF1", "REPONER F1", Vector3(-0.49, -1.08, 0.1))
+	_repair_km1_button = _add_tablet_button(tablet, "RepairKM1", "DESENCLAVAR KM1", Vector3(0.0, -1.08, 0.1))
+	_repair_pe_button = _add_tablet_button(tablet, "RepairPE", "RECONECTAR PE", Vector3(0.49, -1.08, 0.1))
+	_repair_analog_button = _add_tablet_button(tablet, "RepairAnalog", "REPARAR LAZO 0-10V", Vector3(0.98, -1.08, 0.1))
+	_repair_f002_button = _add_tablet_button(tablet, "RepairF002", "REARMAR Q3", Vector3(0.0, -1.32, 0.1))
 	for index: int in range(_practice_buttons.size()):
 		_practice_buttons[index].activated.connect(_select_practice.bind(index))
 	_fault_previous_button.activated.connect(_cycle_fault.bind(-1))
 	_fault_apply_button.activated.connect(_activate_fault)
 	_fault_next_button.activated.connect(_cycle_fault.bind(1))
 	_reset_button.activated.connect(_restart_practice)
+	_scenario_previous_button.activated.connect(_cycle_scenario.bind(-1))
+	_scenario_apply_button.activated.connect(_apply_selected_scenario)
+	_scenario_next_button.activated.connect(_cycle_scenario.bind(1))
+	_random_exam_button.activated.connect(_activate_random_exam)
+	_repair_probe_button.activated.connect(_repair_probe)
+	_repair_f1_button.activated.connect(_repair_f1)
+	_repair_km1_button.activated.connect(_repair_km1)
+	_repair_pe_button.activated.connect(_repair_pe)
+	_repair_analog_button.activated.connect(_repair_analog)
+	_repair_f002_button.activated.connect(_repair_f002)
 
 func _add_tablet_button(parent: Node3D, node_name: String, caption: String, button_position: Vector3) -> VRButton:
 	var button := BUTTON_SCENE.instantiate() as VRButton
@@ -191,6 +235,9 @@ func _select_practice(index: int) -> void:
 	_coaching_attempt = 0
 	_meter_proven_before = false
 	_meter_proven_after = false
+	_exam_hidden = false
+	_exam_completed = false
+	_exam_reveal_name = ""
 	_update_tablet()
 
 func _activate_fault() -> void:
@@ -211,6 +258,148 @@ func _cycle_fault(direction: int) -> void:
 	_diagnostic = "Escenario seleccionado: %s." % FAULT_LABELS[_fault_selection_index]
 	_update_tablet()
 
+func _cycle_scenario(direction: int) -> void:
+	_scenario_index = posmod(_scenario_index + direction, _scenario_ids.size())
+	_exam_hidden = false
+	_exam_completed = false
+	var id := _scenario_ids[_scenario_index]
+	_diagnostic = "Escenario seleccionado: %s." % str(ElectricalSystemController.SCENARIOS[id].get(&"label", id))
+	_update_tablet()
+
+func _apply_selected_scenario() -> void:
+	var id := _scenario_ids[_scenario_index]
+	_exam_hidden = false
+	_exam_completed = false
+	elapsed_seconds = 0.0
+	electrical.reset_system()
+	electrical.apply_scenario(id)
+	electrical.active_fault_scenario = id if id != &"nominal" else &""
+	_diagnostic = "Escenario activo: %s." % str(ElectricalSystemController.SCENARIOS[id].get(&"label", id))
+	_update_tablet()
+
+func _activate_random_exam() -> void:
+	var selected := electrical.apply_random_failure_exam()
+	_scenario_index = _scenario_ids.find(selected)
+	_exam_hidden = true
+	_exam_completed = false
+	_exam_reveal_name = ""
+	elapsed_seconds = 0.0
+	_diagnostic = "MODO EXAMEN: Diagnostica y resuelve la falla de forma segura"
+	_update_tablet()
+
+func _repair_safety_gate(action_name: String) -> bool:
+	if electrical.is_main_power_on:
+		electrical.trigger_hazard(
+			"Intento de reparación %s con el MCCB energizado." % action_name,
+			"Baje el MCCB, mida 0 V y aplique el candado LOTO antes de intervenir."
+		)
+		return false
+	if not electrical._zero_voltage_verified:
+		electrical.trigger_hazard(
+			"Intento de reparación %s sin verificación de 0 V." % action_name,
+			"Mida L1, L2 y L3 contra N/PE y confirme las tres lecturas en cero."
+		)
+		return false
+	if not electrical.is_loto_locked:
+		electrical.trigger_hazard(
+			"Intento de reparación %s sin bloqueo LOTO." % action_name,
+			"Aplicando el candado y la tarjeta antes de abrir o reparar el tablero."
+		)
+		return false
+	return true
+
+func _complete_exam_repair(name: String, measurements: String) -> void:
+	if _exam_hidden:
+		_exam_hidden = false
+		_exam_reveal_name = name
+		_exam_completed = true
+		_diagnostic = "FALLA REVELADA: %s\n%s\nTiempo detenido: %02d:%02d" % [
+			name,
+			measurements,
+			int(elapsed_seconds / 60.0),
+			int(elapsed_seconds) % 60
+		]
+	_update_tablet()
+
+func _repair_probe() -> void:
+	meter.replace_red_probe()
+	electrical.set_scenario_var(&"probe_red_damaged", false)
+	_diagnostic = "Puntas reemplazadas. Repita Live-Dead-Live en una fuente viva y muerta."
+	if _exam_hidden and electrical.hidden_exam_scenario == &"false_zero_probe":
+		_complete_exam_repair(
+			"Falso cero por punta roja dañada",
+			"Prueba Live-Dead-Live: falla el 220 V conocido y muestra 0 V."
+		)
+	_update_tablet()
+
+func _repair_f1() -> void:
+	if not _repair_safety_gate("del fusible F1"):
+		return
+	electrical.set_scenario_var(&"fuse_f1_blown", false)
+	electrical.active_fault_scenario = &""
+	_diagnostic = "F1 repuesto con aislamiento y LOTO verificados."
+	if _exam_hidden and electrical.hidden_exam_scenario == &"f1_blown_live_power":
+		_complete_exam_repair(
+			"Fusible F1 abierto",
+			"Potencia 380 V presente; control 24 V ausente; continuidad OL en F1."
+		)
+	_update_tablet()
+
+func _repair_km1() -> void:
+	if not _repair_safety_gate("del contactor KM1"):
+		return
+	electrical.set_scenario_var(&"km1_welded", false)
+	electrical.active_fault_scenario = &""
+	_diagnostic = "KM1 desenclavado y reemplazado con aislamiento y LOTO verificados."
+	if _exam_hidden and electrical.hidden_exam_scenario == &"km1_welded":
+		_complete_exam_repair(
+			"Contactor KM1 soldado",
+			"T1-T3 permanecen vivos después de STOP; caida el MCCB elimina la tensión."
+		)
+	_update_tablet()
+
+func _repair_pe() -> void:
+	if not _repair_safety_gate("de la tierra PE"):
+		return
+	electrical.set_scenario_var(&"pe_connected", true)
+	electrical.active_fault_scenario = &""
+	_diagnostic = "PE reconectado con aislamiento y LOTO verificados."
+	if _exam_hidden and electrical.hidden_exam_scenario == &"floating_pe":
+		_complete_exam_repair(
+			"Tierra flotante PE desconectada",
+			"Fase-PE = 0 V engañoso; fase-N = 220 V real."
+		)
+	_update_tablet()
+
+func _repair_analog() -> void:
+	if not _repair_safety_gate("del lazo analógico 0-10 V"):
+		return
+	electrical.set_scenario_var(&"vfd_analog_ref_open", false)
+	electrical.active_fault_scenario = &""
+	_diagnostic = "Lazo 0-10 V reparado con aislamiento y LOTO verificados."
+	if _exam_hidden and electrical.hidden_exam_scenario == &"analog_ref_open":
+		_complete_exam_repair(
+			"Circuito analógico 0-10 V abierto",
+			"VFD en RUN con señal 0 V DC y frecuencia de salida 0.0 Hz."
+		)
+	_update_tablet()
+
+func _repair_f002() -> void:
+	if not _repair_safety_gate("de la protección Q3"):
+		return
+	electrical.set_scenario_var(&"q3_tripped", false)
+	electrical.set_scenario_var(&"f002_active", false)
+	electrical.f002_active = false
+	electrical.f002_step = ElectricalSystemController.F002Step.INACTIVE
+	electrical.active_fault_scenario = &""
+	_diagnostic = "Q3 rearme seguro completado."
+	if _exam_hidden and electrical.hidden_exam_scenario == &"f002_trip":
+		_complete_exam_repair(
+			"Falla térmica/magnética F002",
+			"Q3 TRIP; secuencia exigió MCCB OFF, 0 V, LOTO y rearme."
+		)
+	_update_tablet()
+
 func _restart_practice() -> void:
 	electrical.reset_system()
 	vfd.reset_vfd()
@@ -225,6 +414,9 @@ func _restart_practice() -> void:
 	_coaching_attempt = 0
 	_meter_proven_before = false
 	_meter_proven_after = false
+	_exam_hidden = false
+	_exam_completed = false
+	_exam_reveal_name = ""
 	_update_tablet()
 
 func _on_power_state_changed(_is_powered: bool) -> void:
@@ -343,6 +535,13 @@ func _update_tablet() -> void:
 	if _tablet_label == null:
 		return
 	var lines := PackedStringArray(["TALLER ELÉCTRICO · PRÁCTICAS"])
+	if _exam_hidden:
+		lines.append("MODO EXAMEN: Diagnostica y resuelve la falla de forma segura")
+	else:
+		lines.append("ESCENARIO: %s" % str(ElectricalSystemController.SCENARIOS.get(
+			_scenario_ids[_scenario_index],
+			{&"label": "Escenario"}
+		).get(&"label", "Escenario")))
 	lines.append("PUNTAS: negra COM · roja VΩ. Nunca use 10 A en paralelo.")
 	lines.append("FALLA: %s%s" % [
 		FAULT_LABELS[_fault_selection_index],

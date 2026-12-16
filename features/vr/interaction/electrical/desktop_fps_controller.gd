@@ -213,6 +213,7 @@ func _restore_legacy_desktop_player() -> void:
 	_legacy_player.input_adapter.set_process_unhandled_input(_legacy_input_enabled)
 
 func _cache_ground_point() -> void:
+	_measurement_references.clear()
 	for node: Node in get_parent().get_children():
 		var point := node as Area3D
 		if point == null:
@@ -222,18 +223,14 @@ func _cache_ground_point() -> void:
 				_ground_point = point
 			if point.is_in_group(&"control_24v_return"):
 				_control_0v_point = point
-			if not point.is_in_group(&"meter_proving_return") and not _measurement_references.has(point):
-				_measurement_references.append(point)
 		if point.is_in_group(&"meter_proving_return"):
 			_proof_return_point = point
-		if (
-			(
-				point.is_in_group(&"voltage_source")
-				and point.has_meta(&"phase_id")
-			)
-			or point.is_in_group(&"continuity_point")
-		) and not _measurement_references.has(point):
-			_measurement_references.append(point)
+	for reference_name: StringName in [&"EarthTestPoint", &"NeutralTestPoint", &"GroundPoint", &"PhaseL2TestPoint", &"PhaseL3TestPoint"]:
+		var reference := get_parent().get_node_or_null(str(reference_name)) as Area3D
+		if reference != null and not _measurement_references.has(reference):
+			_measurement_references.append(reference)
+	if _ground_point == null and not _measurement_references.is_empty():
+		_ground_point = _measurement_references[0]
 
 func _create_hud() -> void:
 	var canvas := CanvasLayer.new()
@@ -279,7 +276,7 @@ func _update_target_label() -> void:
 	var prompt := _get_target_prompt(target) if target != null else ""
 	if _held_item is Multimeter:
 		var reference := _measurement_reference()
-		var reference_name := str(reference.name) if reference != null else "N/PE"
+		var reference_name := _measurement_reference_name(reference)
 		var meter_hint := "[Espacio] Soltar · [E] Modo · [T] Referencia: %s · [F / Clic Der] Medir" % reference_name
 		prompt = meter_hint if prompt.is_empty() else prompt + "\n" + meter_hint
 	elif _held_item != null and _held_item.item_id == &"loto_lock":
@@ -498,3 +495,16 @@ func _measurement_reference() -> Area3D:
 		return _ground_point
 	_measurement_reference_index %= _measurement_references.size()
 	return _measurement_references[_measurement_reference_index]
+
+func _measurement_reference_name(reference: Area3D) -> String:
+	if reference == null:
+		return "N/PE"
+	var electrical_net: StringName = reference.get_meta(&"electrical_net", &"")
+	if reference.name == &"EarthTestPoint" or electrical_net == &"protective_earth":
+		return "PE (Tierra)"
+	if reference.name == &"NeutralTestPoint" or reference.name == &"GroundPoint" or electrical_net == &"neutral":
+		return "N (Neutro)"
+	var phase_id: StringName = reference.get_meta(&"phase_id", &"")
+	if not phase_id.is_empty():
+		return "Fase vecina %s" % phase_id
+	return str(reference.name)

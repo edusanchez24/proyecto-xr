@@ -36,6 +36,9 @@ var mode: int = Mode.OFF
 var instrument_fault: InstrumentFault = InstrumentFault.NONE
 var positive_voltage: float = 0.0
 var negative_voltage: float = 0.0
+var probe_red_damaged: bool = false
+var meter_fuse_10a_blown: bool = false
+var active_jack: String = "VOhm"
 var _red_source: Area3D
 var _black_ground_point: Area3D
 var _red_cable_mesh: ImmediateMesh
@@ -128,6 +131,23 @@ func set_instrument_fault(fault: InstrumentFault) -> void:
 	_update_port_highlights()
 	_update_reading()
 
+func update_instrument_integrity() -> void:
+	_last_measurement_signature = ""
+	_update_port_highlights()
+	_update_reading()
+
+func set_active_jack(jack_name: String) -> void:
+	active_jack = "10A" if jack_name == "10A" else "VOhm"
+	_update_port_highlights()
+	_update_reading()
+
+func replace_red_probe() -> void:
+	probe_red_damaged = false
+	instrument_fault = InstrumentFault.NONE
+	_last_measurement_signature = ""
+	_update_port_highlights()
+	_update_reading()
+
 func set_desktop_probe_targets(source: Area3D, ground: Area3D) -> void:
 	if source == null:
 		clear_desktop_probe_targets()
@@ -159,7 +179,12 @@ func clear_desktop_probe_targets() -> void:
 func _update_reading() -> void:
 	var contacts_valid := is_instance_valid(_red_source) and is_instance_valid(_black_ground_point)
 	var instrument_operational := instrument_fault == InstrumentFault.NONE
-	var voltage_contacts_valid := contacts_valid and instrument_operational and _is_voltage_pair_valid()
+	var false_zero_voltage := probe_red_damaged and contacts_valid
+	var voltage_contacts_valid := (
+		contacts_valid
+		and instrument_operational
+		and (false_zero_voltage or (_is_voltage_pair_valid()))
+	)
 	var voltage := _measured_voltage() if voltage_contacts_valid else 0.0
 	var lcd_text: String
 	var voltage_mode := mode == Mode.AC_VOLTAGE or mode == Mode.DC_VOLTAGE
@@ -297,7 +322,7 @@ func _continuity_voltage_present() -> bool:
 	return absf(positive_voltage) > 1.0 or absf(negative_voltage) > 1.0
 
 func _is_voltage_pair_valid() -> bool:
-	if instrument_fault != InstrumentFault.NONE or _touches_vfd_output():
+	if instrument_fault != InstrumentFault.NONE or probe_red_damaged or meter_fuse_10a_blown or active_jack == "10A" or _touches_vfd_output():
 		return false
 	var red_is_source := (
 		_red_source.is_in_group(&"voltage_source")
@@ -329,6 +354,15 @@ func _touches_vfd_output() -> bool:
 	)
 
 func _measured_voltage() -> float:
+	if probe_red_damaged or meter_fuse_10a_blown or active_jack == "10A":
+		return 0.0
+	if (
+		is_instance_valid(_black_ground_point)
+		and _black_ground_point.is_in_group(&"ground_point")
+		and _black_ground_point.get_meta(&"electrical_net", &"") == &"protective_earth"
+		and not bool(_black_ground_point.get_meta(&"pe_connected", true))
+	):
+		return 0.0
 	if (
 		mode == Mode.AC_VOLTAGE
 		and _red_source.is_in_group(&"voltage_source")
@@ -364,7 +398,14 @@ func _same_tested_component() -> bool:
 	)
 
 func _component_is_open() -> bool:
-	return (
+	var motor_open := false
+	var controller := get_parent().get_node_or_null("ElectricalController") as ElectricalSystemController
+	if controller != null and controller.winding_fault == "ground":
+		motor_open = (
+			is_instance_valid(_red_source)
+			and str(_red_source.get_meta(&"component_id", &"")).begins_with("motor_winding")
+		)
+	return motor_open or (
 		is_instance_valid(_red_source)
 		and is_instance_valid(_black_ground_point)
 		and (
@@ -398,6 +439,12 @@ func _instrument_fault_text() -> String:
 func _component_resistance() -> float:
 	if not is_instance_valid(_red_source):
 		return 0.0
+	var controller := get_parent().get_node_or_null("ElectricalController") as ElectricalSystemController
+	if controller != null and str(_red_source.get_meta(&"component_id", &"")).begins_with("motor_winding"):
+		if controller.winding_fault == "short":
+			return 0.0
+		if controller.winding_fault == "ground":
+			return 999999.0
 	return float(_red_source.get_meta(&"component_resistance_ohms", 0.0))
 
 func _mode_name() -> String:
@@ -449,11 +496,15 @@ func _update_port_highlights() -> void:
 	var measurement_range := mode != Mode.OFF
 	_set_port_highlight(
 		_voltage_port_material,
-		measurement_range,
+		measurement_range and active_jack == "VOhm",
 		Color(0.7, 0.12, 0.035) if instrument_fault == InstrumentFault.NONE else Color(0.95, 0.42, 0.04)
 	)
 	_set_port_highlight(_common_port_material, measurement_range, Color(0.04, 0.18, 0.65))
-	_set_port_highlight(_current_port_material, false, Color.BLACK)
+	_set_port_highlight(
+		_current_port_material,
+		active_jack == "10A",
+		Color(1.0, 0.18, 0.08) if meter_fuse_10a_blown else Color(0.95, 0.63, 0.04)
+	)
 
 func _set_port_highlight(material: StandardMaterial3D, enabled: bool, color: Color) -> void:
 	if material == null:

@@ -14,6 +14,87 @@ enum F002Step { INACTIVE, SWITCH_OFF, VERIFY_ZERO, APPLY_LOTO, REARM_Q3, REMOVE_
 const LIVE_VOLTAGE: float = 220.0
 const LIVE_VOLTAGE_THRESHOLD: float = 50.0
 
+const SCENARIOS: Dictionary[StringName, Dictionary] = {
+	&"nominal": {
+		&"label": "Operación Estándar",
+		&"v_l1": 220.0,
+		&"v_l2": 220.0,
+		&"v_l3": 220.0,
+		&"pe_connected": true,
+		&"fuse_f1_blown": false,
+		&"km1_welded": false,
+		&"q3_tripped": false,
+		&"f002_active": false,
+		&"winding_fault": "none",
+		&"probe_red_damaged": false,
+		&"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm",
+		&"loto_padlock_on": false,
+		&"loto_tag_on": false,
+		&"estop_latched": false,
+		&"vfd_analog_ref_open": false
+	},
+	&"f002_trip": {
+		&"label": "Falla F002 - Disparo Q3",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": true, &"f002_active": true, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"false_zero_probe": {
+		&"label": "Falso Cero por Punta Dañada",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": true, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"f1_blown_live_power": {
+		&"label": "F1 Abierto con Potencia Viva",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": true, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"km1_welded": {
+		&"label": "Contactor KM1 Soldado",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": true,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"floating_pe": {
+		&"label": "Tierra Flotante / PE Desconectada",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": false, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"analog_ref_open": {
+		&"label": "Falla Lazo Analógico 0-10 V",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": true
+	}
+}
+
+var scenario_vars: Dictionary[StringName, Variant] = {}
+var scenario_name: StringName = &"nominal"
+var random_exam_active: bool = false
+var hidden_exam_scenario: StringName = &""
+
 @onready var mccb: ElectricalBreaker = get_parent().get_node_or_null("MCCB") as ElectricalBreaker
 @onready var breaker_q1: ElectricalBreaker = get_parent().get_node_or_null("Q1") as ElectricalBreaker
 @onready var breaker_q2: ElectricalBreaker = get_parent().get_node_or_null("Q2") as ElectricalBreaker
@@ -44,6 +125,9 @@ var control_mode: StringName = &"manual"
 var active_fault_scenario: StringName = &""
 var f002_active: bool = false
 var f002_step: F002Step = F002Step.INACTIVE
+var q3_tripped: bool = false
+var km1_welded: bool = false
+var winding_fault: String = "none"
 var last_hazard: String = ""
 var last_corrective_action: String = ""
 var _lock_hazard_reported: bool = false
@@ -59,6 +143,7 @@ var _contactor_material: StandardMaterial3D
 var _dynamic_test_points: Array[Area3D] = []
 
 func _ready() -> void:
+	apply_scenario(&"nominal")
 	if mccb != null:
 		mccb.state_changed.connect(_on_mccb_state_changed)
 		mccb.blocked_interaction.connect(_on_mccb_blocked_interaction)
@@ -210,6 +295,8 @@ func _apply_loto() -> void:
 				loto_lock.reset_object()
 		return
 	is_loto_locked = true
+	scenario_vars[&"loto_padlock_on"] = true
+	scenario_vars[&"loto_tag_on"] = true
 	loto_lock.freeze = true
 	if mccb != null:
 		mccb.set_locked(true)
@@ -227,6 +314,8 @@ func _on_loto_body_exited(body: Node3D) -> void:
 	if not is_loto_locked:
 		return
 	is_loto_locked = false
+	scenario_vars[&"loto_padlock_on"] = false
+	scenario_vars[&"loto_tag_on"] = false
 	if mccb != null:
 		mccb.set_locked(false)
 	if f002_active and f002_step == F002Step.REMOVE_LOTO:
@@ -279,23 +368,49 @@ func _on_live_phase_contact(voltage: float) -> void:
 
 func _update_voltage_points() -> void:
 	var voltage := LIVE_VOLTAGE if is_main_power_on else 0.0
+	var l1_voltage := float(scenario_vars.get(&"v_l1", 220.0)) if is_main_power_on else 0.0
+	var l2_voltage := float(scenario_vars.get(&"v_l2", 220.0)) if is_main_power_on else 0.0
+	var l3_voltage := float(scenario_vars.get(&"v_l3", 220.0)) if is_main_power_on else 0.0
+	var pe_connected := bool(scenario_vars.get(&"pe_connected", true))
+	var km1_welded := bool(scenario_vars.get(&"km1_welded", false))
 	for source_node: Node in get_parent().get_children():
 		var source := source_node as Area3D
 		if source != null and source.is_in_group(&"voltage_source"):
 			var source_voltage := voltage
-			if source.has_meta(&"phase_id") and source.get_meta(&"phase_id") == &"L2" and phase_l2_open:
-				source_voltage = 0.0
+			if source.has_meta(&"phase_id"):
+				match source.get_meta(&"phase_id"):
+					&"L1": source_voltage = l1_voltage
+					&"L2": source_voltage = l2_voltage
+					&"L3": source_voltage = l3_voltage
 			if source.is_in_group(&"control_24v"):
 				source_voltage = _control_voltage()
 			source.set_meta(&"active_voltage", source_voltage)
+			source.set_meta(&"phase_voltage_rms", source_voltage)
+	var earth_point := get_parent().get_node_or_null("EarthTestPoint") as Area3D
+	if earth_point != null:
+		earth_point.set_meta(&"active_voltage", 0.0)
+		earth_point.set_meta(&"electrical_net", &"protective_earth")
+		earth_point.set_meta(&"pe_connected", pe_connected)
+		earth_point.set_meta(&"phase_to_pe_voltage", l1_voltage if pe_connected else 0.0)
+	var l1_point := get_parent().get_node_or_null("VoltageSource") as Area3D
+	if l1_point != null:
+		l1_point.set_meta(&"active_voltage", l1_voltage)
+	var phase_l2_point := get_parent().get_node_or_null("PhaseL2TestPoint") as Area3D
+	if phase_l2_point != null:
+		phase_l2_point.set_meta(&"active_voltage", l2_voltage)
+	var phase_l3_point := get_parent().get_node_or_null("PhaseL3TestPoint") as Area3D
+	if phase_l3_point != null:
+		phase_l3_point.set_meta(&"active_voltage", l3_voltage)
 	for point: Area3D in _dynamic_test_points:
 		if not is_instance_valid(point):
 			continue
 		var point_voltage := 0.0
 		if point.is_in_group(&"voltage_source"):
 			point_voltage = voltage
-			if point.get_meta(&"phase_id", &"") == &"L2" and phase_l2_open:
-				point_voltage = 0.0
+			match point.get_meta(&"phase_id", &""):
+				&"L1": point_voltage = l1_voltage
+				&"L2": point_voltage = l2_voltage
+				&"L3": point_voltage = l3_voltage
 		if point.is_in_group(&"plc_digital_enable"):
 			point_voltage = 24.0 if plc_enabled and _control_voltage() > 0.0 else 0.0
 		elif point.is_in_group(&"control_24v_source"):
@@ -310,12 +425,13 @@ func _update_voltage_points() -> void:
 			point_voltage = (
 				vfd_controller.frequency_hz / vfd_controller.maximum_frequency_hz * 10.0
 				if vfd_controller != null and _control_voltage() > 0.0
+				and not bool(scenario_vars.get(&"vfd_analog_ref_open", false))
 				else 0.0
 			)
 		if point.is_in_group(&"vfd_output"):
 			point_voltage = (
 				220.0
-				if is_main_power_on and _breaker_is_on(breaker_q3) and not phase_l2_open
+				if is_main_power_on and (_breaker_is_on(breaker_q3) or km1_welded) and not phase_l2_open
 				else 0.0
 			)
 		point.set_meta(&"active_voltage", point_voltage)
@@ -331,6 +447,68 @@ func register_external_test_point(point: Area3D) -> void:
 
 func refresh_voltage_points() -> void:
 	_update_voltage_points()
+
+func apply_scenario(scenario_id: StringName) -> void:
+	if not SCENARIOS.has(scenario_id):
+		push_error("Escenario eléctrico desconocido: %s" % scenario_id)
+		return
+	scenario_name = scenario_id
+	scenario_vars.clear()
+	for key: StringName in SCENARIOS[scenario_id]:
+		scenario_vars[key] = SCENARIOS[scenario_id][key]
+	recalculate_electrical_state()
+
+func apply_random_failure_exam() -> StringName:
+	var failures: Array[StringName] = [
+		&"f002_trip",
+		&"false_zero_probe",
+		&"f1_blown_live_power",
+		&"km1_welded",
+		&"floating_pe",
+		&"analog_ref_open"
+	]
+	var selected := failures[randi() % failures.size()]
+	random_exam_active = true
+	hidden_exam_scenario = selected
+	apply_scenario(selected)
+	return selected
+
+func get_scenario_var(key: StringName, default: Variant = null) -> Variant:
+	return scenario_vars.get(key, default)
+
+func set_scenario_var(key: StringName, value: Variant) -> void:
+	scenario_vars[key] = value
+	recalculate_electrical_state()
+
+func recalculate_electrical_state() -> void:
+	if scenario_vars.is_empty():
+		return
+	f1_open = bool(scenario_vars.get(&"fuse_f1_blown", false))
+	f2_open = bool(scenario_vars.get(&"meter_fuse_10a_blown", false))
+	phase_l2_open = float(scenario_vars.get(&"v_l2", 220.0)) <= 0.1
+	emergency_stop_active = bool(scenario_vars.get(&"estop_latched", false))
+	safety_relay_reset = not emergency_stop_active
+	f002_active = bool(scenario_vars.get(&"f002_active", false))
+	q3_tripped = bool(scenario_vars.get(&"q3_tripped", false))
+	km1_welded = bool(scenario_vars.get(&"km1_welded", false))
+	winding_fault = str(scenario_vars.get(&"winding_fault", "none"))
+	is_loto_locked = bool(scenario_vars.get(&"loto_padlock_on", false))
+	if multimeter != null:
+		multimeter.probe_red_damaged = bool(scenario_vars.get(&"probe_red_damaged", false))
+		multimeter.meter_fuse_10a_blown = bool(scenario_vars.get(&"meter_fuse_10a_blown", false))
+		multimeter.active_jack = str(scenario_vars.get(&"active_jack", "VOhm"))
+		multimeter.update_instrument_integrity()
+	if mccb != null:
+		mccb.set_locked(is_loto_locked)
+	if breaker_q3 != null:
+		if q3_tripped or f002_active:
+			breaker_q3.set_state(ElectricalBreaker.State.TRIP)
+		elif breaker_q3.state == ElectricalBreaker.State.TRIP:
+			breaker_q3.set_state(ElectricalBreaker.State.ON)
+	_update_voltage_points()
+	_sync_vfd_supply()
+	_sync_emergency_stop_visuals()
+	state_changed.emit()
 
 func set_rcd_tripped(tripped: bool) -> void:
 	if rcd_tripped == tripped:
@@ -515,7 +693,7 @@ func _sync_vfd_supply() -> void:
 		and not is_loto_locked
 		and not rcd_tripped
 		and not emergency_stop_active
-		and not f1_open
+		and not bool(scenario_vars.get(&"fuse_f1_blown", f1_open))
 		and safety_relay_reset
 		and _breaker_is_on(breaker_q1)
 		and _breaker_is_on(breaker_q2)
@@ -611,6 +789,9 @@ func activate_f002() -> void:
 		return
 	active_fault_scenario = &"f002"
 	f002_active = true
+	q3_tripped = true
+	scenario_vars[&"f002_active"] = true
+	scenario_vars[&"q3_tripped"] = true
 	f002_step = F002Step.SWITCH_OFF
 	_zero_voltage_verified = false
 	_verified_zero_phases.clear()
@@ -662,6 +843,9 @@ func clear_fault_scenario() -> void:
 func _clear_fault_state() -> void:
 	var had_f002 := f002_active
 	f002_active = false
+	q3_tripped = false
+	scenario_vars[&"f002_active"] = false
+	scenario_vars[&"q3_tripped"] = false
 	f002_step = F002Step.INACTIVE
 	f1_open = false
 	f2_open = false
@@ -822,6 +1006,9 @@ func reset_system() -> void:
 	if vfd_controller != null:
 		vfd_controller.set_fault_active(false)
 	_on_vfd_running_changed(false)
+	random_exam_active = false
+	hidden_exam_scenario = &""
+	apply_scenario(&"nominal")
 	_update_voltage_points()
 	_sync_vfd_supply()
 	_sync_emergency_stop_visuals()
