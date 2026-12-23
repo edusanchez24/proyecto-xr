@@ -65,6 +65,7 @@ func run_checks() -> void:
 	var evaluation := station.get_node("EvaluationManager") as EvaluationManager
 	var sound := station.get_node("SoundFeedback") as SoundFeedback
 	var session := scene.get_node("GameSession") as GameSession
+	session.menu.close()
 	electrical.seed_value = 0
 	electrical._seed_vars.clear()
 	(node("WorkshopEnhancements") as WorkshopEnhancements)._restart_practice()

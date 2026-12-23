@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/socket_bench.gd" id="16_socket_bench"]
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/workshop_layout_builder.gd" id="17_layout"]
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/sound_feedback.gd" id="18_sound"]
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/game_flow.gd" id="19_flow"]
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
 resource_local_to_scene = true
@@ -1008,6 +1009,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, -0.25, -0.65)
 
 [node name="SoundFeedback" type="Node" parent="."]
 script = ExtResource("18_sound")
+
+[node name="GameFlow" type="Node" parent="."]
+script = ExtResource("19_flow")
 
 [node name="WorkshopLayout" type="Node3D" parent="."]
 script = ExtResource("17_layout")

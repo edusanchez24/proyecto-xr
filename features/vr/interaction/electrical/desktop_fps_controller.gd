@@ -115,6 +115,12 @@ func _physics_process(delta: float) -> void:
 		CROUCH_TRANSITION_SPEED * delta
 	)
 	_update_held_item_transform()
+	if _is_menu_open():
+		_pending_primary = false
+		_pending_measurement = false
+		hud.visible = false
+		return
+	hud.visible = true
 	var input_vector := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A):
 		input_vector.x -= 1.0
@@ -163,8 +169,12 @@ func _physics_process(delta: float) -> void:
 		_measure_with_held_multimeter()
 		_pending_measurement = false
 
+func _is_menu_open() -> bool:
+	var session := get_tree().current_scene.get_node_or_null("GameSession") as GameSession if get_tree().current_scene != null else null
+	return session != null and session.is_menu_open()
+
 func _input(event: InputEvent) -> void:
-	if not _desktop_active:
+	if not _desktop_active or _is_menu_open():
 		return
 	if event is InputEventKey:
 		_handle_key(event as InputEventKey)

@@ -348,8 +348,8 @@ func _place_tablet() -> void:
 	)
 	# El panel debe cubrir también las filas de botones inferiores.
 	var panel := tablet.get_node("TabletPanel") as Node3D
-	panel.position = Vector3(0.0, -0.36, 0.0)
-	var size := Vector3(2.55, 2.2, 0.08)
+	panel.position = Vector3(0.0, -0.48, 0.0)
+	var size := Vector3(2.55, 2.44, 0.08)
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	(panel.get_node("Visual") as MeshInstance3D).mesh = mesh

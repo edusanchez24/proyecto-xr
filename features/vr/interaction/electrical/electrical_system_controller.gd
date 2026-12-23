@@ -283,6 +283,9 @@ func _on_vfd_running_changed(is_running: bool) -> void:
 func _on_q3_state_changed(state: ElectricalBreaker.State) -> void:
 	if state == ElectricalBreaker.State.TRIP and vfd_controller != null:
 		vfd_controller.set_fault_active(true)
+	if state == ElectricalBreaker.State.ON:
+		q3_tripped = false
+		scenario_vars[&"q3_tripped"] = false
 	_update_voltage_points()
 	_sync_vfd_supply()
 	if f002_active and f002_step == F002Step.REARM_Q3 and state == ElectricalBreaker.State.ON:
@@ -857,6 +860,9 @@ func vfd_reset_succeeded() -> void:
 	if not f002_active:
 		return
 	f002_active = false
+	q3_tripped = false
+	scenario_vars[&"f002_active"] = false
+	scenario_vars[&"q3_tripped"] = false
 	f002_step = F002Step.INACTIVE
 	active_fault_scenario = &""
 	_zero_voltage_verified = false
@@ -958,6 +964,7 @@ func _on_emergency_stop_pressed() -> void:
 	if emergency_stop_active:
 		return
 	emergency_stop_active = true
+	scenario_vars[&"estop_latched"] = true
 	safety_relay_reset = false
 	_sync_emergency_stop_visuals()
 	_update_voltage_points()
@@ -968,6 +975,7 @@ func _on_emergency_release_turned() -> void:
 	if not emergency_stop_active:
 		return
 	emergency_stop_active = false
+	scenario_vars[&"estop_latched"] = false
 	safety_relay_reset = false
 	if emergency_release_ring != null:
 		var tween := create_tween()

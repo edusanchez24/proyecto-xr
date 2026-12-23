@@ -13,7 +13,7 @@ WASD mover · Shift correr · C / Ctrl agacharse · R reubicar
 Clic izq. usar o tomar · G soltar · Q mantener y soltar: lanzar (Shift+G, clic medio)
 F / clic der. medir o enchufar · E dial, mordaza, candado o seta
 B borne VΩmA / 10 A · T referencia negra · Z inspeccionar (Tab fija)
-N nueva partida · Shift+N avanzada · M escribir SEED · H ayuda · Esc cursor"""
+N nueva partida · Shift+N avanzada · M escribir SEED · P menú · H ayuda · Esc cursor"""
 
 var crosshair: Label
 var card_title: Label

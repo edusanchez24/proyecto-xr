@@ -521,6 +521,9 @@ func _refresh_panel() -> void:
 				"ALARMA" if not electrical.last_hazard.is_empty() else "OK"
 			]
 		)
+	var exam := _is_exam()
+	if exam and operator_display != null:
+		operator_display.text = "ANALIZADOR / HMI\nBLOQUEADO EN EXAMEN\nMida con sus instrumentos."
 	if safety_state_label != null:
 		safety_state_label.text = (
 			"SR1 · CANALES ABIERTOS"
@@ -549,6 +552,12 @@ func _refresh_panel() -> void:
 	_set_module_status(&"safety_reset", electrical.safety_relay_reset and not electrical.emergency_stop_active)
 	_set_module_status(&"km2_direction", true)
 	_set_module_status(&"hmi_ack", electrical.last_hazard.is_empty())
+	if exam:
+		# Los estados de diagnóstico se ocultan; los mandos siguen operativos.
+		for action: StringName in [&"f1", &"f2", &"phase_monitor", &"thermal_test"]:
+			(_module_labels[action] as Label3D).text = MODULE_LABELS[BUTTON_ACTIONS.find(action)]
+			_set_module_status(action, true)
+			_buttons[action].set_active(true)
 	if _motor_conductor != null:
 		_motor_conductor.set_meta(&"active_current_a", current_a)
 		_motor_conductor.set_meta(&"active_voltage", 0.0 if not electrical.is_main_power_on else l1)
@@ -562,6 +571,10 @@ func _refresh_panel() -> void:
 		var supply_ok := electrical.get_control_source_voltage() > 0.0
 		supply_material.albedo_color = Color(0.15, 1.0, 0.32) if supply_ok else Color(0.12, 0.18, 0.14)
 		supply_material.emission = Color(0.08, 0.5, 0.12) if supply_ok else Color.BLACK
+
+func _is_exam() -> bool:
+	var workshop := get_parent().get_node_or_null("WorkshopEnhancements") as WorkshopEnhancements
+	return workshop != null and workshop.is_exam_hidden()
 
 func _set_module_status(action: StringName, ready: bool) -> void:
 	if not _module_status.has(action):

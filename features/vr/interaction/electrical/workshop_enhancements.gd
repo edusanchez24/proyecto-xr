@@ -75,6 +75,8 @@ var _repair_f002_button: VRButton
 var _exam_hidden: bool = false
 var _exam_reveal_name: String = ""
 var _exam_completed: bool = false
+## En práctica guiada y examen, GameFlow escribe la tablet.
+var tablet_override: Callable
 
 func _ready() -> void:
 	_build_tablet()
@@ -167,7 +169,7 @@ func _build_tablet() -> void:
 	_tablet_label.offset_bottom = -12.0
 	_tablet_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tablet_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_tablet_label.add_theme_font_size_override("font_size", 20)
+	_tablet_label.add_theme_font_size_override("font_size", 17)
 	_tablet_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.75))
 	ui_root.add_child(_tablet_label)
 
@@ -423,8 +425,8 @@ func _restart_practice() -> void:
 	_update_tablet()
 
 ## Partida nueva con semilla: reinicia la práctica y oculta qué falla salió.
-func start_seeded_practice(value: int, advanced: bool = false) -> void:
-	var scenarios := electrical.set_seed(value, &"", advanced)
+func start_seeded_practice(value: int, advanced: bool = false, forced: StringName = &"") -> void:
+	var scenarios := electrical.set_seed(value, forced, advanced)
 	_restart_practice()
 	electrical.apply_scenario(scenarios[0])
 	_scenario_index = _scenario_ids.find(scenarios[0])
@@ -548,6 +550,12 @@ func _on_loto_completed() -> void:
 func _update_tablet() -> void:
 	if _tablet_label == null:
 		return
+	if tablet_override.is_valid():
+		var text: String = tablet_override.call()
+		# La letra crece cuando hay pocas líneas y se ajusta para que el reporte quepa.
+		_tablet_label.add_theme_font_size_override("font_size", clampi(int(250.0 / float(text.count("\n") + 1)), 14, 22))
+		_tablet_label.text = text
+		return
 	var lines := PackedStringArray(["TALLER ELÉCTRICO · PRÁCTICAS"])
 	if _exam_hidden:
 		lines.append("MODO EXAMEN: Diagnostica y resuelve la falla de forma segura")
@@ -608,6 +616,19 @@ func _update_tablet() -> void:
 	lines.append("SELECTOR DE FALLAS: < FALLA · APLICAR · FALLA >")
 	lines.append("SIGUIENTE: " + _next_instruction())
 	_tablet_label.text = "\n".join(lines)
+
+func set_exam_hidden(hidden: bool) -> void:
+	_exam_hidden = hidden
+	electrical.state_changed.emit()
+
+func stop_timer() -> void:
+	_exam_completed = true
+
+func refresh_tablet() -> void:
+	_update_tablet()
+
+func repair_safety_gate(action_name: String) -> bool:
+	return _repair_safety_gate(action_name)
 
 func is_exam_hidden() -> bool:
 	return _exam_hidden
