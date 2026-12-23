@@ -1,17 +1,17 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ckq1pi0rxxw3o"]
 
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/electrical_system_controller.gd" id="1_controller"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/multimeter.gd" id="2_multimeter"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/evaluation_manager.gd" id="3_evaluation"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/vfd_controller.gd" id="6_vfd"]
+[ext_resource type="Script" uid="uid://byg3etouxjdap" path="res://features/vr/interaction/electrical/electrical_system_controller.gd" id="1_controller"]
+[ext_resource type="Script" uid="uid://b1u55oafo10ej" path="res://features/vr/interaction/electrical/multimeter.gd" id="2_multimeter"]
+[ext_resource type="Script" uid="uid://eyff4mk46c1t" path="res://features/vr/interaction/electrical/evaluation_manager.gd" id="3_evaluation"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_lever.tscn" id="4_lever"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_grabbable.tscn" id="5_grabbable"]
+[ext_resource type="Script" uid="uid://185kc6qi2int" path="res://features/vr/interaction/electrical/vfd_controller.gd" id="6_vfd"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/vr_button.tscn" id="7_button"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/desktop_fps_controller.gd" id="8_desktop_fps"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/electrical_breaker.gd" id="9_breaker"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/electrical_cabinet_door.gd" id="10_door"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/workshop_enhancements.gd" id="11_workshop"]
-[ext_resource type="Script" path="res://features/vr/interaction/electrical/industrial_panel_components.gd" id="12_industrial_panel"]
+[ext_resource type="Script" uid="uid://bfq76ut1joag6" path="res://features/vr/interaction/electrical/desktop_fps_controller.gd" id="8_desktop_fps"]
+[ext_resource type="Script" uid="uid://dtykgho5gay3f" path="res://features/vr/interaction/electrical/electrical_breaker.gd" id="9_breaker"]
+[ext_resource type="Script" uid="uid://ca27gnwybr8rh" path="res://features/vr/interaction/electrical/electrical_cabinet_door.gd" id="10_door"]
+[ext_resource type="Script" uid="uid://bo0g7wcuwmp5d" path="res://features/vr/interaction/electrical/workshop_enhancements.gd" id="11_workshop"]
+[ext_resource type="Script" uid="uid://ctsscl03lgyrh" path="res://features/vr/interaction/electrical/industrial_panel_components.gd" id="12_industrial_panel"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/clamp_meter.tscn" id="13_clamp_meter"]
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
@@ -32,11 +32,86 @@ albedo_color = Color(0.65, 0.67, 0.7, 1)
 metallic = 0.7
 roughness = 0.35
 
+[sub_resource type="BoxMesh" id="FrameMesh"]
+size = Vector3(0.1, 2.2, 0.16)
+
+[sub_resource type="BoxShape3D" id="FrameShape"]
+size = Vector3(0.1, 2.2, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="MountingPlateMaterial"]
+albedo_color = Color(0.47, 0.51, 0.52, 1)
+metallic = 0.72
+roughness = 0.4
+
+[sub_resource type="BoxMesh" id="MountingPlateMesh"]
+size = Vector3(2.55, 1.86, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="GutterMaterial"]
+albedo_color = Color(0.17, 0.22, 0.25, 1)
+metallic = 0.18
+roughness = 0.78
+
+[sub_resource type="BoxMesh" id="GutterMesh"]
+size = Vector3(2.55, 0.11, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="CableSlotMaterial"]
+albedo_color = Color(0.055, 0.075, 0.085, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="CableSlotMesh"]
+size = Vector3(0.035, 0.075, 0.018)
+
 [sub_resource type="BoxMesh" id="RailMesh"]
 size = Vector3(2.2, 0.08, 0.12)
 
 [sub_resource type="BoxShape3D" id="RailShape"]
 size = Vector3(2.2, 0.08, 0.12)
+
+[sub_resource type="BoxMesh" id="DINMesh"]
+size = Vector3(2.2, 0.055, 0.08)
+
+[sub_resource type="BoxShape3D" id="DINShape"]
+size = Vector3(2.2, 0.055, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="WireL1Material"]
+albedo_color = Color(0.09, 0.085, 0.08, 1)
+roughness = 0.7
+
+[sub_resource type="BoxMesh" id="PanelWireMesh"]
+size = Vector3(0.018, 0.34, 0.018)
+
+[sub_resource type="StandardMaterial3D" id="WireL2Material"]
+albedo_color = Color(0.32, 0.16, 0.08, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireL3Material"]
+albedo_color = Color(0.42, 0.43, 0.45, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireControlMaterial"]
+albedo_color = Color(0.82, 0.09, 0.045, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="WireReturnMaterial"]
+albedo_color = Color(0.08, 0.2, 0.72, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="EmergencyRedMaterial"]
+albedo_color = Color(0.82, 0.025, 0.02, 1)
+roughness = 0.4
+
+[sub_resource type="SphereMesh" id="EmergencyMushroomMesh"]
+radius = 0.105
+height = 0.12
+
+[sub_resource type="StandardMaterial3D" id="EmergencyYellowMaterial"]
+albedo_color = Color(0.95, 0.65, 0.035, 1)
+metallic = 0.16
+roughness = 0.52
+
+[sub_resource type="TorusMesh" id="EmergencyRingMesh"]
+inner_radius = 0.095
+outer_radius = 0.12
 
 [sub_resource type="StandardMaterial3D" id="SourceMaterial"]
 resource_local_to_scene = true
@@ -61,221 +136,8 @@ bottom_radius = 0.12
 height = 0.08
 
 [sub_resource type="CylinderShape3D" id="GroundShape"]
-radius = 0.14
 height = 0.08
-
-[sub_resource type="BoxShape3D" id="ReceiverShape"]
-size = Vector3(0.5, 0.55, 0.3)
-
-[sub_resource type="StandardMaterial3D" id="LockMaterial"]
-resource_local_to_scene = true
-albedo_color = Color(0.9, 0.08, 0.04, 1)
-roughness = 0.5
-
-[sub_resource type="BoxMesh" id="LockMesh"]
-size = Vector3(0.22, 0.28, 0.12)
-
-[sub_resource type="BoxShape3D" id="LockShape"]
-size = Vector3(0.22, 0.28, 0.12)
-
-[sub_resource type="StandardMaterial3D" id="MeterMaterial"]
-resource_local_to_scene = true
-albedo_color = Color(0.1, 0.12, 0.14, 1)
-roughness = 0.65
-
-[sub_resource type="BoxMesh" id="MeterMesh"]
-size = Vector3(0.5, 0.65, 0.18)
-
-[sub_resource type="BoxShape3D" id="MeterShape"]
-size = Vector3(0.5, 0.65, 0.18)
-
-[sub_resource type="StandardMaterial3D" id="MeterBootMaterial"]
-albedo_color = Color(0.88, 0.39, 0.035, 1)
-metallic = 0.0
-roughness = 0.86
-
-[sub_resource type="BoxMesh" id="MeterBootMesh"]
-size = Vector3(0.56, 0.71, 0.19)
-
-[sub_resource type="StandardMaterial3D" id="MeterFaceMaterial"]
-albedo_color = Color(0.075, 0.09, 0.095, 1)
-metallic = 0.12
-roughness = 0.68
-
-[sub_resource type="BoxMesh" id="MeterFaceMesh"]
-size = Vector3(0.47, 0.62, 0.17)
-
-[sub_resource type="StandardMaterial3D" id="MeterPortRedMaterial"]
-albedo_color = Color(0.85, 0.08, 0.04, 1)
-metallic = 0.4
-roughness = 0.38
-
-[sub_resource type="StandardMaterial3D" id="MeterPortBlackMaterial"]
-albedo_color = Color(0.035, 0.045, 0.05, 1)
-metallic = 0.45
-roughness = 0.42
-
-[sub_resource type="StandardMaterial3D" id="MeterPortWarningMaterial"]
-albedo_color = Color(0.95, 0.63, 0.04, 1)
-metallic = 0.3
-roughness = 0.44
-
-[sub_resource type="CylinderMesh" id="MeterPortMesh"]
-top_radius = 0.035
-bottom_radius = 0.035
-height = 0.035
-
-[sub_resource type="CylinderMesh" id="MeterDialMesh"]
-top_radius = 0.095
-bottom_radius = 0.095
-height = 0.055
-
-[sub_resource type="CylinderMesh" id="ProbeHandleMesh"]
-top_radius = 0.018
-bottom_radius = 0.024
-height = 0.15
-
-[sub_resource type="CylinderMesh" id="ProbeTipMesh"]
-top_radius = 0.006
-bottom_radius = 0.012
-height = 0.055
-
-[sub_resource type="BoxMesh" id="LCDBezelMesh"]
-size = Vector3(0.43, 0.25, 0.035)
-
-[sub_resource type="BoxMesh" id="MeterStandMesh"]
-size = Vector3(0.34, 0.14, 0.035)
-
-[sub_resource type="StandardMaterial3D" id="GutterMaterial"]
-albedo_color = Color(0.17, 0.22, 0.25, 1)
-metallic = 0.18
-roughness = 0.78
-
-[sub_resource type="BoxMesh" id="MountingPlateMesh"]
-size = Vector3(2.55, 1.86, 0.025)
-
-[sub_resource type="StandardMaterial3D" id="MountingPlateMaterial"]
-albedo_color = Color(0.47, 0.51, 0.52, 1)
-metallic = 0.72
-roughness = 0.4
-
-[sub_resource type="StandardMaterial3D" id="EmergencyRedMaterial"]
-albedo_color = Color(0.82, 0.025, 0.02, 1)
-roughness = 0.4
-
-[sub_resource type="StandardMaterial3D" id="EmergencyYellowMaterial"]
-albedo_color = Color(0.95, 0.65, 0.035, 1)
-metallic = 0.16
-roughness = 0.52
-
-[sub_resource type="SphereMesh" id="EmergencyMushroomMesh"]
-radius = 0.105
-height = 0.12
-
-[sub_resource type="TorusMesh" id="EmergencyRingMesh"]
-inner_radius = 0.095
-outer_radius = 0.12
-
-[sub_resource type="BoxMesh" id="CableSlotMesh"]
-size = Vector3(0.035, 0.075, 0.018)
-
-[sub_resource type="StandardMaterial3D" id="CableSlotMaterial"]
-albedo_color = Color(0.055, 0.075, 0.085, 1)
-roughness = 0.88
-
-[sub_resource type="BoxMesh" id="PanelWireMesh"]
-size = Vector3(0.018, 0.34, 0.018)
-
-[sub_resource type="StandardMaterial3D" id="WireL1Material"]
-albedo_color = Color(0.09, 0.085, 0.08, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="WireL2Material"]
-albedo_color = Color(0.32, 0.16, 0.08, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="WireL3Material"]
-albedo_color = Color(0.42, 0.43, 0.45, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="WireControlMaterial"]
-albedo_color = Color(0.82, 0.09, 0.045, 1)
-roughness = 0.7
-
-[sub_resource type="StandardMaterial3D" id="WireReturnMaterial"]
-albedo_color = Color(0.08, 0.2, 0.72, 1)
-roughness = 0.7
-
-[sub_resource type="CylinderMesh" id="DoorLockMesh"]
-top_radius = 0.035
-bottom_radius = 0.035
-height = 0.025
-
-[sub_resource type="BoxMesh" id="DoorPocketMesh"]
-size = Vector3(0.42, 0.32, 0.035)
-
-[sub_resource type="StandardMaterial3D" id="DoorSealMaterial"]
-albedo_color = Color(0.045, 0.055, 0.06, 1)
-roughness = 0.92
-
-[sub_resource type="BoxMesh" id="DoorSealVerticalMesh"]
-size = Vector3(0.025, 1.9, 0.02)
-
-[sub_resource type="BoxMesh" id="DoorSealHorizontalMesh"]
-size = Vector3(2.5, 0.025, 0.02)
-
-[sub_resource type="SphereShape3D" id="ProbeShape"]
-radius = 0.11
-
-[sub_resource type="SphereShape3D" id="DesktopAimShape"]
-radius = 0.06
-
-[sub_resource type="SphereShape3D" id="PEProbeShape"]
-radius = 0.075
-
-[sub_resource type="StandardMaterial3D" id="VFDMaterial"]
-resource_local_to_scene = true
-albedo_color = Color(0.04, 0.2, 0.12, 1)
-emission_enabled = true
-emission = Color(0.02, 0.2, 0.08, 1)
-
-[sub_resource type="BoxMesh" id="VFDMesh"]
-size = Vector3(1.0, 1.25, 0.08)
-
-[sub_resource type="BoxShape3D" id="VFDShape"]
-size = Vector3(1.0, 1.25, 0.08)
-
-[sub_resource type="QuadMesh" id="VFDLCDMesh"]
-size = Vector2(0.72, 0.3)
-
-[sub_resource type="CapsuleShape3D" id="DesktopPlayerShape"]
-radius = 0.24
-height = 1.7
-
-[sub_resource type="QuadMesh" id="LCDMesh"]
-size = Vector2(0.38, 0.2)
-
-[sub_resource type="StandardMaterial3D" id="TagMaterial"]
-albedo_color = Color(1.0, 0.78, 0.08, 1)
-roughness = 0.65
-
-[sub_resource type="BoxMesh" id="TagMesh"]
-size = Vector3(0.3, 0.22, 0.025)
-
-[sub_resource type="BoxMesh" id="SelectorPointerMesh"]
-size = Vector3(0.025, 0.12, 0.025)
-
-[sub_resource type="BoxMesh" id="DINMesh"]
-size = Vector3(2.2, 0.055, 0.08)
-
-[sub_resource type="BoxShape3D" id="DINShape"]
-size = Vector3(2.2, 0.055, 0.08)
-
-[sub_resource type="BoxMesh" id="BusMesh"]
-size = Vector3(1.0, 0.07, 0.08)
-
-[sub_resource type="BoxShape3D" id="BusShape"]
-size = Vector3(1.0, 0.07, 0.08)
+radius = 0.14
 
 [sub_resource type="StandardMaterial3D" id="NeutralMaterial"]
 albedo_color = Color(0.15, 0.35, 0.9, 1)
@@ -287,38 +149,19 @@ albedo_color = Color(0.12, 0.68, 0.2, 1)
 metallic = 0.5
 roughness = 0.4
 
+[sub_resource type="SphereShape3D" id="PEProbeShape"]
+radius = 0.075
+
 [sub_resource type="StandardMaterial3D" id="CopperMaterial"]
 albedo_color = Color(0.72, 0.36, 0.15, 1)
 metallic = 0.88
 roughness = 0.28
 
-[sub_resource type="StandardMaterial3D" id="DoorMaterial"]
-albedo_color = Color(0.27, 0.31, 0.34, 1)
-metallic = 0.85
-roughness = 0.35
+[sub_resource type="BoxMesh" id="BusMesh"]
+size = Vector3(1, 0.07, 0.08)
 
-[sub_resource type="BoxMesh" id="DoorMesh"]
-size = Vector3(2.65, 2.08, 0.08)
-
-[sub_resource type="BoxShape3D" id="DoorShape"]
-size = Vector3(2.65, 2.08, 0.08)
-
-[sub_resource type="BoxMesh" id="DoorHandleMesh"]
-size = Vector3(0.06, 0.3, 0.07)
-
-[sub_resource type="CylinderMesh" id="HingeMesh"]
-top_radius = 0.035
-bottom_radius = 0.035
-height = 2.0
-
-[sub_resource type="BoxMesh" id="FrameMesh"]
-size = Vector3(0.1, 2.2, 0.16)
-
-[sub_resource type="BoxShape3D" id="FrameShape"]
-size = Vector3(0.1, 2.2, 0.16)
-
-[sub_resource type="BoxMesh" id="GutterMesh"]
-size = Vector3(2.55, 0.11, 0.16)
+[sub_resource type="BoxShape3D" id="BusShape"]
+size = Vector3(1, 0.07, 0.08)
 
 [sub_resource type="StandardMaterial3D" id="ContactorMaterial"]
 albedo_color = Color(0.16, 0.2, 0.23, 1)
@@ -340,20 +183,35 @@ emission = Color(0.1, 0.8, 0.2, 1)
 radius = 0.07
 height = 0.14
 
-[sub_resource type="CylinderMesh" id="MotorMesh"]
-top_radius = 0.24
-bottom_radius = 0.24
-height = 0.6
+[sub_resource type="StandardMaterial3D" id="VFDMaterial"]
+resource_local_to_scene = true
+albedo_color = Color(0.04, 0.2, 0.12, 1)
+emission_enabled = true
+emission = Color(0.02, 0.2, 0.08, 1)
 
-[sub_resource type="CylinderMesh" id="MotorConduitMesh"]
-top_radius = 0.035
-bottom_radius = 0.035
-height = 1.95
+[sub_resource type="BoxMesh" id="VFDMesh"]
+size = Vector3(1, 1.25, 0.08)
+
+[sub_resource type="BoxShape3D" id="VFDShape"]
+size = Vector3(1, 1.25, 0.08)
+
+[sub_resource type="QuadMesh" id="VFDLCDMesh"]
+size = Vector2(0.72, 0.3)
 
 [sub_resource type="StandardMaterial3D" id="MotorMaterial"]
 albedo_color = Color(0.22, 0.28, 0.32, 1)
 metallic = 0.7
 roughness = 0.4
+
+[sub_resource type="CylinderMesh" id="MotorMesh"]
+top_radius = 0.24
+bottom_radius = 0.24
+height = 0.6
+
+[sub_resource type="StandardMaterial3D" id="RotorMaterial"]
+albedo_color = Color(0.75, 0.78, 0.8, 1)
+metallic = 0.7
+roughness = 0.3
 
 [sub_resource type="CylinderMesh" id="RotorHubMesh"]
 top_radius = 0.065
@@ -363,477 +221,591 @@ height = 0.1
 [sub_resource type="BoxMesh" id="RotorBladeMesh"]
 size = Vector3(0.06, 0.34, 0.035)
 
-[sub_resource type="StandardMaterial3D" id="RotorMaterial"]
-albedo_color = Color(0.75, 0.78, 0.8, 1)
-metallic = 0.7
-roughness = 0.3
+[sub_resource type="CylinderMesh" id="MotorConduitMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 1.95
 
-[node name="ElectricalStation" type="Node3D"]
+[sub_resource type="BoxShape3D" id="ReceiverShape"]
+size = Vector3(0.5, 0.55, 0.3)
 
-[node name="Cabinet" type="StaticBody3D" parent="."]
-collision_layer = 1
+[sub_resource type="StandardMaterial3D" id="LockMaterial"]
+resource_local_to_scene = true
+albedo_color = Color(0.9, 0.08, 0.04, 1)
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="LockMesh"]
+size = Vector3(0.22, 0.28, 0.12)
+
+[sub_resource type="BoxShape3D" id="LockShape"]
+size = Vector3(0.22, 0.28, 0.12)
+
+[sub_resource type="StandardMaterial3D" id="TagMaterial"]
+albedo_color = Color(1, 0.78, 0.08, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="TagMesh"]
+size = Vector3(0.3, 0.22, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="MeterBootMaterial"]
+albedo_color = Color(0.88, 0.39, 0.035, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="MeterBootMesh"]
+size = Vector3(0.56, 0.71, 0.19)
+
+[sub_resource type="StandardMaterial3D" id="MeterFaceMaterial"]
+albedo_color = Color(0.075, 0.09, 0.095, 1)
+metallic = 0.12
+roughness = 0.68
+
+[sub_resource type="BoxMesh" id="MeterFaceMesh"]
+size = Vector3(0.47, 0.62, 0.17)
+
+[sub_resource type="StandardMaterial3D" id="MeterMaterial"]
+resource_local_to_scene = true
+albedo_color = Color(0.1, 0.12, 0.14, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="MeterStandMesh"]
+size = Vector3(0.34, 0.14, 0.035)
+
+[sub_resource type="BoxShape3D" id="MeterShape"]
+size = Vector3(0.5, 0.65, 0.18)
+
+[sub_resource type="QuadMesh" id="LCDMesh"]
+size = Vector2(0.38, 0.2)
+
+[sub_resource type="BoxMesh" id="LCDBezelMesh"]
+size = Vector3(0.43, 0.25, 0.035)
+
+[sub_resource type="CylinderMesh" id="MeterDialMesh"]
+top_radius = 0.095
+bottom_radius = 0.095
+height = 0.055
+
+[sub_resource type="BoxMesh" id="SelectorPointerMesh"]
+size = Vector3(0.025, 0.12, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="MeterPortWarningMaterial"]
+albedo_color = Color(0.95, 0.63, 0.04, 1)
+metallic = 0.3
+roughness = 0.44
+
+[sub_resource type="CylinderMesh" id="MeterPortMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 0.035
+
+[sub_resource type="StandardMaterial3D" id="MeterPortRedMaterial"]
+albedo_color = Color(0.85, 0.08, 0.04, 1)
+metallic = 0.4
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="MeterPortBlackMaterial"]
+albedo_color = Color(0.035, 0.045, 0.05, 1)
+metallic = 0.45
+roughness = 0.42
+
+[sub_resource type="SphereShape3D" id="ProbeShape"]
+radius = 0.11
+
+[sub_resource type="CylinderMesh" id="ProbeTipMesh"]
+top_radius = 0.006
+bottom_radius = 0.012
+height = 0.055
+
+[sub_resource type="CylinderMesh" id="ProbeHandleMesh"]
+top_radius = 0.018
+bottom_radius = 0.024
+height = 0.15
+
+[sub_resource type="StandardMaterial3D" id="DoorMaterial"]
+albedo_color = Color(0.27, 0.31, 0.34, 1)
+metallic = 0.85
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="DoorMesh"]
+size = Vector3(2.65, 2.08, 0.08)
+
+[sub_resource type="BoxShape3D" id="DoorShape"]
+size = Vector3(2.65, 2.08, 0.08)
+
+[sub_resource type="BoxMesh" id="DoorHandleMesh"]
+size = Vector3(0.06, 0.3, 0.07)
+
+[sub_resource type="CylinderMesh" id="HingeMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+
+[sub_resource type="StandardMaterial3D" id="DoorSealMaterial"]
+albedo_color = Color(0.045, 0.055, 0.06, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="DoorSealVerticalMesh"]
+size = Vector3(0.025, 1.9, 0.02)
+
+[sub_resource type="BoxMesh" id="DoorSealHorizontalMesh"]
+size = Vector3(2.5, 0.025, 0.02)
+
+[sub_resource type="CylinderMesh" id="DoorLockMesh"]
+top_radius = 0.035
+bottom_radius = 0.035
+height = 0.025
+
+[sub_resource type="BoxMesh" id="DoorPocketMesh"]
+size = Vector3(0.42, 0.32, 0.035)
+
+[sub_resource type="CapsuleShape3D" id="DesktopPlayerShape"]
+radius = 0.24
+height = 1.7
+
+[sub_resource type="SphereShape3D" id="DesktopAimShape"]
+radius = 0.06
+
+[node name="ElectricalStation" type="Node3D" unique_id=967481765]
+
+[node name="Cabinet" type="StaticBody3D" parent="." unique_id=1753181779]
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="Cabinet"]
+[node name="Visual" type="MeshInstance3D" parent="Cabinet" unique_id=1140286651]
 material_override = SubResource("PanelMaterial")
 mesh = SubResource("PanelMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="Cabinet"]
+[node name="CollisionShape" type="CollisionShape3D" parent="Cabinet" unique_id=454415553]
 shape = SubResource("PanelShape")
 
-[node name="CabinetFrameLeft" type="StaticBody3D" parent="."]
-position = Vector3(-1.43, 0, 0)
-collision_layer = 1
+[node name="CabinetFrameLeft" type="StaticBody3D" parent="." unique_id=97424309]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.43, 0, 0)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="CabinetFrameLeft"]
+[node name="Visual" type="MeshInstance3D" parent="CabinetFrameLeft" unique_id=1356837035]
 material_override = SubResource("RailMaterial")
 mesh = SubResource("FrameMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="CabinetFrameLeft"]
+[node name="CollisionShape" type="CollisionShape3D" parent="CabinetFrameLeft" unique_id=540459816]
 shape = SubResource("FrameShape")
 
-[node name="CabinetFrameRight" type="StaticBody3D" parent="."]
-position = Vector3(1.43, 0, 0)
-collision_layer = 1
+[node name="CabinetFrameRight" type="StaticBody3D" parent="." unique_id=1751150028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.43, 0, 0)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="CabinetFrameRight"]
+[node name="Visual" type="MeshInstance3D" parent="CabinetFrameRight" unique_id=1840700338]
 material_override = SubResource("RailMaterial")
 mesh = SubResource("FrameMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="CabinetFrameRight"]
+[node name="CollisionShape" type="CollisionShape3D" parent="CabinetFrameRight" unique_id=1958625371]
 shape = SubResource("FrameShape")
 
-[node name="MountingPlate" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0, 0.105)
+[node name="MountingPlate" type="MeshInstance3D" parent="." unique_id=871712860]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.105)
 material_override = SubResource("MountingPlateMaterial")
 mesh = SubResource("MountingPlateMesh")
 
-[node name="UpperCableGutter" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.96, 0.12)
+[node name="UpperCableGutter" type="MeshInstance3D" parent="." unique_id=1018843581]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, 0.12)
 material_override = SubResource("GutterMaterial")
 mesh = SubResource("GutterMesh")
 
-[node name="LeftCableGutter" type="MeshInstance3D" parent="."]
-position = Vector3(-1.23, -0.02, 0.12)
-rotation = Vector3(0, 0, 1.5708)
+[node name="LeftCableGutter" type="MeshInstance3D" parent="." unique_id=775591092]
+transform = Transform3D(-3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0, 1, -1.23, -0.02, 0.12)
 material_override = SubResource("GutterMaterial")
 mesh = SubResource("GutterMesh")
 
-[node name="RightCableGutter" type="MeshInstance3D" parent="."]
-position = Vector3(1.23, -0.02, 0.12)
-rotation = Vector3(0, 0, 1.5708)
+[node name="RightCableGutter" type="MeshInstance3D" parent="." unique_id=1431243573]
+transform = Transform3D(-3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0, 1, 1.23, -0.02, 0.12)
 material_override = SubResource("GutterMaterial")
 mesh = SubResource("GutterMesh")
 
-[node name="UpperGutterSlot1" type="MeshInstance3D" parent="."]
-position = Vector3(-0.88, 0.96, 0.214)
+[node name="UpperGutterSlot1" type="MeshInstance3D" parent="." unique_id=1613454043]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.88, 0.96, 0.214)
 material_override = SubResource("CableSlotMaterial")
 mesh = SubResource("CableSlotMesh")
 
-[node name="UpperGutterSlot2" type="MeshInstance3D" parent="."]
-position = Vector3(-0.3, 0.96, 0.214)
+[node name="UpperGutterSlot2" type="MeshInstance3D" parent="." unique_id=427352104]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0.96, 0.214)
 material_override = SubResource("CableSlotMaterial")
 mesh = SubResource("CableSlotMesh")
 
-[node name="UpperGutterSlot3" type="MeshInstance3D" parent="."]
-position = Vector3(0.3, 0.96, 0.214)
+[node name="UpperGutterSlot3" type="MeshInstance3D" parent="." unique_id=1902711443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.96, 0.214)
 material_override = SubResource("CableSlotMaterial")
 mesh = SubResource("CableSlotMesh")
 
-[node name="UpperGutterSlot4" type="MeshInstance3D" parent="."]
-position = Vector3(0.88, 0.96, 0.214)
+[node name="UpperGutterSlot4" type="MeshInstance3D" parent="." unique_id=1338555116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.88, 0.96, 0.214)
 material_override = SubResource("CableSlotMaterial")
 mesh = SubResource("CableSlotMesh")
 
-[node name="Rail" type="StaticBody3D" parent="."]
-position = Vector3(0, -0.15, 0.12)
-collision_layer = 1
+[node name="Rail" type="StaticBody3D" parent="." unique_id=367919717]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0.12)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="Rail"]
+[node name="Visual" type="MeshInstance3D" parent="Rail" unique_id=2126748841]
 material_override = SubResource("RailMaterial")
 mesh = SubResource("RailMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="Rail"]
+[node name="CollisionShape" type="CollisionShape3D" parent="Rail" unique_id=1767943475]
 shape = SubResource("RailShape")
 
-[node name="DINRailQ" type="StaticBody3D" parent="."]
-position = Vector3(-0.2, 0.42, 0.18)
-collision_layer = 1
+[node name="DINRailQ" type="StaticBody3D" parent="." unique_id=1357995387]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.42, 0.18)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="DINRailQ"]
+[node name="Visual" type="MeshInstance3D" parent="DINRailQ" unique_id=255223428]
 material_override = SubResource("RailMaterial")
 mesh = SubResource("DINMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="DINRailQ"]
+[node name="CollisionShape" type="CollisionShape3D" parent="DINRailQ" unique_id=103180211]
 shape = SubResource("DINShape")
 
-[node name="DINRailControl" type="StaticBody3D" parent="."]
-position = Vector3(0.1, -0.46, 0.18)
-collision_layer = 1
+[node name="DINRailControl" type="StaticBody3D" parent="." unique_id=1927268208]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, -0.46, 0.18)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="DINRailControl"]
+[node name="Visual" type="MeshInstance3D" parent="DINRailControl" unique_id=1288457567]
 material_override = SubResource("RailMaterial")
 mesh = SubResource("DINMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="DINRailControl"]
+[node name="CollisionShape" type="CollisionShape3D" parent="DINRailControl" unique_id=580573627]
 shape = SubResource("DINShape")
 
-[node name="MCCB" parent="." instance=ExtResource("4_lever")]
-position = Vector3(-1.05, -0.18, 0.3)
-collision_layer = 8
-collision_mask = 0
-angle_limit = 35.0
+[node name="MCCB" parent="." unique_id=1138883668 instance=ExtResource("4_lever")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, -0.18, 0.3)
 script = ExtResource("9_breaker")
 initial_state = 1
 state_label = NodePath("../MCCBState")
+angle_limit = 35.0
 
-[node name="MCCBLabel" type="Label3D" parent="."]
-position = Vector3(-1.05, 0.4, 0.2)
+[node name="MCCBLabel" type="Label3D" parent="." unique_id=668300168]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.4, 0.2)
 pixel_size = 0.0025
 text = "GENERAL · MCCB 3P · 380 V"
 font_size = 24
 outline_size = 5
 
-[node name="MCCBState" type="Label3D" parent="."]
-position = Vector3(-1.05, 0.58, 0.25)
+[node name="MCCBState" type="Label3D" parent="." unique_id=1941694677]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.58, 0.25)
 pixel_size = 0.0025
 text = "ON"
 font_size = 24
 outline_size = 5
 
-[node name="Q1" parent="." instance=ExtResource("4_lever")]
-position = Vector3(-1.05, 0.42, 0.3)
-collision_layer = 8
-collision_mask = 0
+[node name="Q1" parent="." unique_id=933954230 instance=ExtResource("4_lever")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.42, 0.3)
 script = ExtResource("9_breaker")
 initial_state = 1
 state_label = NodePath("../Q1State")
 
-[node name="Q1Label" type="Label3D" parent="."]
-position = Vector3(-1.05, 0.95, 0.2)
+[node name="Q1Label" type="Label3D" parent="." unique_id=733219962]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.95, 0.2)
 pixel_size = 0.0022
 text = "Q1 · CONTROL 24 V"
 font_size = 20
 outline_size = 4
 
-[node name="Q1State" type="Label3D" parent="."]
-position = Vector3(-1.05, 1.08, 0.25)
+[node name="Q1State" type="Label3D" parent="." unique_id=511214006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 1.08, 0.25)
 pixel_size = 0.002
 text = "OFF"
 font_size = 18
 outline_size = 4
 
-[node name="Q2" parent="." instance=ExtResource("4_lever")]
-position = Vector3(-0.6, 0.42, 0.3)
-collision_layer = 8
-collision_mask = 0
+[node name="Q2" parent="." unique_id=272804558 instance=ExtResource("4_lever")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.42, 0.3)
 script = ExtResource("9_breaker")
 initial_state = 1
 state_label = NodePath("../Q2State")
 
-[node name="Q2Label" type="Label3D" parent="."]
-position = Vector3(-0.6, 0.95, 0.2)
+[node name="Q2Label" type="Label3D" parent="." unique_id=834850680]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.95, 0.2)
 pixel_size = 0.0022
 text = "Q2 · VFD"
 font_size = 20
 outline_size = 4
 
-[node name="Q2State" type="Label3D" parent="."]
-position = Vector3(-0.6, 1.08, 0.25)
+[node name="Q2State" type="Label3D" parent="." unique_id=1562593023]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 1.08, 0.25)
 pixel_size = 0.002
 text = "OFF"
 font_size = 18
 outline_size = 4
 
-[node name="Q3" parent="." instance=ExtResource("4_lever")]
-position = Vector3(-0.15, 0.42, 0.3)
-collision_layer = 8
-collision_mask = 0
+[node name="Q3" parent="." unique_id=40737062 instance=ExtResource("4_lever")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0.42, 0.3)
 script = ExtResource("9_breaker")
 initial_state = 1
 state_label = NodePath("../Q3State")
 
-[node name="Q3Label" type="Label3D" parent="."]
-position = Vector3(-0.15, 0.95, 0.2)
+[node name="Q3Label" type="Label3D" parent="." unique_id=104865550]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0.95, 0.2)
 pixel_size = 0.0022
 text = "Q3 · MOTOR"
 font_size = 20
 outline_size = 4
 
-[node name="Q3State" type="Label3D" parent="."]
-position = Vector3(-0.15, 1.08, 0.25)
+[node name="Q3State" type="Label3D" parent="." unique_id=1641612509]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 1.08, 0.25)
 pixel_size = 0.002
 text = "OFF"
 font_size = 18
 outline_size = 4
 
-[node name="WireL1" type="MeshInstance3D" parent="."]
-position = Vector3(-0.83, 0.12, 0.29)
+[node name="WireL1" type="MeshInstance3D" parent="." unique_id=72035356]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.83, 0.12, 0.29)
 material_override = SubResource("WireL1Material")
 mesh = SubResource("PanelWireMesh")
 
-[node name="WireL2" type="MeshInstance3D" parent="."]
-position = Vector3(-0.75, 0.12, 0.29)
+[node name="WireL2" type="MeshInstance3D" parent="." unique_id=968573253]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.12, 0.29)
 material_override = SubResource("WireL2Material")
 mesh = SubResource("PanelWireMesh")
 
-[node name="WireL3" type="MeshInstance3D" parent="."]
-position = Vector3(-0.67, 0.12, 0.29)
+[node name="WireL3" type="MeshInstance3D" parent="." unique_id=925898016]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.67, 0.12, 0.29)
 material_override = SubResource("WireL3Material")
 mesh = SubResource("PanelWireMesh")
 
-[node name="WireControl24V" type="MeshInstance3D" parent="."]
-position = Vector3(0.45, -0.42, 0.29)
+[node name="WireControl24V" type="MeshInstance3D" parent="." unique_id=1312231518]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, -0.42, 0.29)
 material_override = SubResource("WireControlMaterial")
 mesh = SubResource("PanelWireMesh")
 
-[node name="WireControl0V" type="MeshInstance3D" parent="."]
-position = Vector3(0.52, -0.42, 0.29)
+[node name="WireControl0V" type="MeshInstance3D" parent="." unique_id=173857152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, -0.42, 0.29)
 material_override = SubResource("WireReturnMaterial")
 mesh = SubResource("PanelWireMesh")
 
-[node name="EmergencyStop" parent="." instance=ExtResource("7_button")]
-position = Vector3(1.15, 0.58, 0.38)
-collision_layer = 8
-collision_mask = 0
+[node name="EmergencyStop" parent="." unique_id=1026682865 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 0.58, 0.38)
 caption = "EMERGENCIA · PRESIONAR"
 active_color = Color(0.9, 0.025, 0.02, 1)
 inactive_color = Color(0.45, 0.035, 0.025, 1)
 
-[node name="MushroomHead" type="MeshInstance3D" parent="EmergencyStop"]
-position = Vector3(0, 0, 0.085)
+[node name="MushroomHead" type="MeshInstance3D" parent="EmergencyStop" unique_id=267132255]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.085)
 material_override = SubResource("EmergencyRedMaterial")
 mesh = SubResource("EmergencyMushroomMesh")
 
-[node name="EmergencyStateLabel" type="Label3D" parent="."]
-position = Vector3(1.15, 0.34, 0.4)
+[node name="EmergencyStateLabel" type="Label3D" parent="." unique_id=1491027499]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 0.34, 0.4)
 pixel_size = 0.0016
 text = "EMERGENCIA · REARMADA"
 font_size = 16
 outline_size = 4
 
-[node name="EmergencyRelease" parent="." instance=ExtResource("7_button")]
-position = Vector3(1.15, 0.12, 0.38)
-collision_layer = 8
-collision_mask = 0
+[node name="EmergencyRelease" parent="." unique_id=173858107 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 0.12, 0.38)
 caption = "GIRAR · DESENCLAVAR"
 active_color = Color(0.92, 0.6, 0.02, 1)
 inactive_color = Color(0.28, 0.3, 0.31, 1)
 
-[node name="RingVisual" type="MeshInstance3D" parent="EmergencyRelease"]
-position = Vector3(0, 0, 0.085)
+[node name="RingVisual" type="MeshInstance3D" parent="EmergencyRelease" unique_id=504834882]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.085)
 material_override = SubResource("EmergencyYellowMaterial")
 mesh = SubResource("EmergencyRingMesh")
 
-[node name="VoltageSource" type="Area3D" parent="." groups=["voltage_source"]]
-position = Vector3(-0.05, -0.7, 0.25)
+[node name="VoltageSource" type="Area3D" parent="." unique_id=547663382 groups=["voltage_source"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0.7, 0.25)
 collision_layer = 32
 collision_mask = 0
-monitorable = true
 metadata/electrical_net = &"phase_l1"
 
-[node name="Visual" type="MeshInstance3D" parent="VoltageSource"]
+[node name="Visual" type="MeshInstance3D" parent="VoltageSource" unique_id=1236249584]
 material_override = SubResource("SourceMaterial")
 mesh = SubResource("SourceMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="VoltageSource"]
+[node name="CollisionShape" type="CollisionShape3D" parent="VoltageSource" unique_id=2057862236]
 shape = SubResource("SourceShape")
 
-[node name="GroundPoint" type="Area3D" parent="." groups=["ground_point"]]
-position = Vector3(0.45, -0.92, 0.25)
+[node name="GroundPoint" type="Area3D" parent="." unique_id=219560007 groups=["ground_point"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, -0.92, 0.25)
 collision_layer = 32
 collision_mask = 0
-monitorable = true
 metadata/electrical_net = &"neutral"
 
-[node name="Visual" type="MeshInstance3D" parent="GroundPoint"]
+[node name="Visual" type="MeshInstance3D" parent="GroundPoint" unique_id=314501452]
 material_override = SubResource("GroundMaterial")
 mesh = SubResource("GroundMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="GroundPoint"]
+[node name="CollisionShape" type="CollisionShape3D" parent="GroundPoint" unique_id=630695519]
 shape = SubResource("GroundShape")
 
-[node name="NeutralTestPoint" type="Area3D" parent="." groups=["ground_point", "continuity_point"]]
-position = Vector3(0.78, -0.92, 0.25)
+[node name="NeutralTestPoint" type="Area3D" parent="." unique_id=542235091 groups=["continuity_point", "ground_point"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, -0.92, 0.25)
 collision_layer = 32
 collision_mask = 0
-monitorable = true
 metadata/electrical_net = &"neutral"
 
-[node name="Visual" type="MeshInstance3D" parent="NeutralTestPoint"]
+[node name="Visual" type="MeshInstance3D" parent="NeutralTestPoint" unique_id=607960373]
 material_override = SubResource("NeutralMaterial")
 mesh = SubResource("GroundMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="NeutralTestPoint"]
+[node name="CollisionShape" type="CollisionShape3D" parent="NeutralTestPoint" unique_id=1122430759]
 shape = SubResource("GroundShape")
 
-[node name="EarthTestPoint" type="Area3D" parent="." groups=["ground_point"]]
-position = Vector3(0.84, -1.05, 0.25)
+[node name="EarthTestPoint" type="Area3D" parent="." unique_id=1858060688 groups=["ground_point"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.84, -1.05, 0.25)
 collision_layer = 32
 collision_mask = 0
-monitorable = true
 metadata/electrical_net = &"protective_earth"
 
-[node name="Visual" type="MeshInstance3D" parent="EarthTestPoint"]
+[node name="Visual" type="MeshInstance3D" parent="EarthTestPoint" unique_id=360505652]
 material_override = SubResource("EarthMaterial")
 mesh = SubResource("GroundMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="EarthTestPoint"]
+[node name="CollisionShape" type="CollisionShape3D" parent="EarthTestPoint" unique_id=1849741898]
 shape = SubResource("PEProbeShape")
 
-[node name="NeutralTestPointLabel" type="Label3D" parent="."]
-position = Vector3(0.78, -0.43, 0.24)
+[node name="NeutralTestPointLabel" type="Label3D" parent="." unique_id=1493702742]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, -0.43, 0.24)
 pixel_size = 0.0015
 text = "PRUEBA CONTINUIDAD N"
 font_size = 14
 outline_size = 3
 
-[node name="L1Label" type="Label3D" parent="."]
-position = Vector3(-0.05, -0.43, 0.24)
+[node name="L1Label" type="Label3D" parent="." unique_id=140900112]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0.43, 0.24)
 pixel_size = 0.002
 text = "L1 · 220 V AC"
 font_size = 18
 outline_size = 4
 
-[node name="NeutralLabel" type="Label3D" parent="."]
-position = Vector3(0.45, -0.43, 0.24)
+[node name="NeutralLabel" type="Label3D" parent="." unique_id=971069918]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, -0.43, 0.24)
 pixel_size = 0.002
 text = "N · NEUTRO"
 font_size = 18
 outline_size = 4
 
-[node name="EarthBusLabel" type="Label3D" parent="."]
-position = Vector3(0.72, -1.28, 0.24)
+[node name="EarthBusLabel" type="Label3D" parent="." unique_id=1787673370]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, -1.28, 0.24)
 pixel_size = 0.0017
 text = "PE · TIERRA"
 font_size = 16
 outline_size = 3
 
-[node name="NeutralBus" type="StaticBody3D" parent="."]
-position = Vector3(0.45, -0.92, 0.18)
-collision_layer = 1
+[node name="NeutralBus" type="StaticBody3D" parent="." unique_id=1463646229]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, -0.92, 0.18)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="NeutralBus"]
+[node name="Visual" type="MeshInstance3D" parent="NeutralBus" unique_id=1581394652]
 material_override = SubResource("CopperMaterial")
 mesh = SubResource("BusMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="NeutralBus"]
+[node name="CollisionShape" type="CollisionShape3D" parent="NeutralBus" unique_id=1786634245]
 shape = SubResource("BusShape")
 
-[node name="EarthBus" type="StaticBody3D" parent="."]
-position = Vector3(0.45, -1.05, 0.18)
-collision_layer = 1
+[node name="EarthBus" type="StaticBody3D" parent="." unique_id=136873291]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, -1.05, 0.18)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="EarthBus"]
+[node name="Visual" type="MeshInstance3D" parent="EarthBus" unique_id=387614809]
 material_override = SubResource("CopperMaterial")
 mesh = SubResource("BusMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="EarthBus"]
+[node name="CollisionShape" type="CollisionShape3D" parent="EarthBus" unique_id=1155850144]
 shape = SubResource("BusShape")
 
-[node name="Contactor" type="StaticBody3D" parent="."]
-position = Vector3(1.12, -0.5, 0.24)
-collision_layer = 1
+[node name="Contactor" type="StaticBody3D" parent="." unique_id=694453764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.12, -0.5, 0.24)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="Contactor"]
+[node name="Visual" type="MeshInstance3D" parent="Contactor" unique_id=417865918]
 material_override = SubResource("ContactorMaterial")
 mesh = SubResource("ContactorMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="Contactor"]
+[node name="CollisionShape" type="CollisionShape3D" parent="Contactor" unique_id=1403265907]
 shape = SubResource("ContactorShape")
 
-[node name="ContactorLabel" type="Label3D" parent="."]
-position = Vector3(1.12, -0.2, 0.24)
+[node name="ContactorLabel" type="Label3D" parent="." unique_id=939449715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.12, -0.2, 0.24)
 pixel_size = 0.002
 text = "CONTACTOR · ABIERTO"
 font_size = 18
 outline_size = 4
 
-[node name="AvailabilityPilot" type="MeshInstance3D" parent="."]
-position = Vector3(1.12, 0.0, 0.38)
+[node name="AvailabilityPilot" type="MeshInstance3D" parent="." unique_id=1173973071]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.12, 0, 0.38)
 material_override = SubResource("PilotMaterial")
 mesh = SubResource("PilotMesh")
 
-[node name="PilotLabel" type="Label3D" parent="."]
-position = Vector3(1.12, 0.14, 0.25)
+[node name="PilotLabel" type="Label3D" parent="." unique_id=1629939562]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.12, 0.14, 0.25)
 pixel_size = 0.002
 text = "DISPONIBLE"
 font_size = 16
 outline_size = 4
 
-[node name="VFDPanel" type="StaticBody3D" parent="."]
-position = Vector3(0.65, 0.45, 0.22)
-collision_layer = 1
+[node name="VFDPanel" type="StaticBody3D" parent="." unique_id=769947377]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.65, 0.45, 0.22)
 collision_mask = 0
 
-[node name="Visual" type="MeshInstance3D" parent="VFDPanel"]
+[node name="Visual" type="MeshInstance3D" parent="VFDPanel" unique_id=2003946065]
 material_override = SubResource("VFDMaterial")
 mesh = SubResource("VFDMesh")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="VFDPanel"]
+[node name="CollisionShape" type="CollisionShape3D" parent="VFDPanel" unique_id=904237699]
 shape = SubResource("VFDShape")
 
-[node name="Display" type="Label3D" parent="VFDPanel"]
+[node name="Display" type="Label3D" parent="VFDPanel" unique_id=892171287]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0.08)
 visible = false
-position = Vector3(0, 0.36, 0.08)
 pixel_size = 0.0015
 modulate = Color(0.4, 1, 0.55, 1)
-text = "VFD\n000.0 Hz\nSTOP"
+text = "VFD
+000.0 Hz
+STOP"
 font_size = 24
 outline_size = 4
 
-[node name="DisplayViewport" type="SubViewport" parent="VFDPanel"]
+[node name="DisplayViewport" type="SubViewport" parent="VFDPanel" unique_id=846982849]
 size = Vector2i(320, 160)
 
-[node name="DisplayBackground" type="ColorRect" parent="VFDPanel/DisplayViewport"]
+[node name="DisplayBackground" type="ColorRect" parent="VFDPanel/DisplayViewport" unique_id=1093424787]
 offset_right = 320.0
 offset_bottom = 160.0
 color = Color(0.015, 0.025, 0.02, 1)
 
-[node name="DisplayText" type="Label" parent="VFDPanel/DisplayViewport/DisplayBackground"]
+[node name="DisplayText" type="Label" parent="VFDPanel/DisplayViewport/DisplayBackground" unique_id=1646722510]
+layout_mode = 0
 offset_left = 10.0
 offset_top = 12.0
 offset_right = 310.0
 offset_bottom = 148.0
 theme_override_colors/font_color = Color(0.35, 1, 0.55, 1)
 theme_override_font_sizes/font_size = 32
+text = "VFD
+000.0 Hz
+STOP"
 horizontal_alignment = 1
 vertical_alignment = 1
-text = "VFD\n000.0 Hz\nSTOP"
 
-[node name="LCDScreen" type="MeshInstance3D" parent="VFDPanel"]
-position = Vector3(0, 0.36, 0.08)
+[node name="LCDScreen" type="MeshInstance3D" parent="VFDPanel" unique_id=960802348]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0.08)
 mesh = SubResource("VFDLCDMesh")
 
-[node name="Increase" parent="VFDPanel" instance=ExtResource("7_button")]
-position = Vector3(-0.3, -0.05, 0.12)
+[node name="Increase" parent="VFDPanel" unique_id=209611683 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.05, 0.12)
 caption = "+"
 
-[node name="Decrease" parent="VFDPanel" instance=ExtResource("7_button")]
-position = Vector3(0.3, -0.05, 0.12)
+[node name="Decrease" parent="VFDPanel" unique_id=401888701 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, -0.05, 0.12)
 caption = "-"
 
-[node name="Run" parent="VFDPanel" instance=ExtResource("7_button")]
-position = Vector3(-0.3, -0.35, 0.12)
+[node name="Run" parent="VFDPanel" unique_id=1089478929 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.35, 0.12)
 caption = "ARRANCAR / RUN"
 
-[node name="Stop" parent="VFDPanel" instance=ExtResource("7_button")]
-position = Vector3(0.3, -0.35, 0.12)
+[node name="Stop" parent="VFDPanel" unique_id=1143355274 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, -0.35, 0.12)
 caption = "PARADA / STOP"
 
-[node name="Reset" parent="VFDPanel" instance=ExtResource("7_button")]
-position = Vector3(0.0, -0.65, 0.12)
+[node name="Reset" parent="VFDPanel" unique_id=238400241 instance=ExtResource("7_button")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.65, 0.12)
 caption = "REARME / RESET"
 
-[node name="VFDController" type="Node3D" parent="."]
+[node name="VFDController" type="Node3D" parent="." unique_id=1177914790]
 script = ExtResource("6_vfd")
 increase_button = NodePath("../VFDPanel/Increase")
 decrease_button = NodePath("../VFDPanel/Decrease")
@@ -846,91 +818,85 @@ lcd_label = NodePath("../VFDPanel/DisplayViewport/DisplayBackground/DisplayText"
 lcd_screen = NodePath("../VFDPanel/LCDScreen")
 motor_rotor = NodePath("../Motor/RotatingAssembly")
 
-[node name="Motor" type="Node3D" parent="."]
-position = Vector3(3.45, -0.62, 0.65)
+[node name="Motor" type="Node3D" parent="." unique_id=1327090698]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.45, -0.62, 0.65)
 
-[node name="Body" type="MeshInstance3D" parent="Motor"]
-rotation = Vector3(1.5708, 0, 0)
+[node name="Body" type="MeshInstance3D" parent="Motor" unique_id=1220517177]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0)
 material_override = SubResource("MotorMaterial")
 mesh = SubResource("MotorMesh")
 
-[node name="RotatingAssembly" type="Node3D" parent="Motor"]
-position = Vector3(0, 0, 0.34)
+[node name="RotatingAssembly" type="Node3D" parent="Motor" unique_id=732549553]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.34)
 
-[node name="Hub" type="MeshInstance3D" parent="Motor/RotatingAssembly"]
-rotation = Vector3(1.5708, 0, 0)
+[node name="Hub" type="MeshInstance3D" parent="Motor/RotatingAssembly" unique_id=806700305]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0)
 material_override = SubResource("RotorMaterial")
 mesh = SubResource("RotorHubMesh")
 
-[node name="Blade1" type="MeshInstance3D" parent="Motor/RotatingAssembly"]
-position = Vector3(0, 0.18, 0)
+[node name="Blade1" type="MeshInstance3D" parent="Motor/RotatingAssembly" unique_id=1048373526]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
 material_override = SubResource("RotorMaterial")
 mesh = SubResource("RotorBladeMesh")
 
-[node name="Blade2" type="MeshInstance3D" parent="Motor/RotatingAssembly"]
-rotation = Vector3(0, 0, 2.0944)
-position = Vector3(0, -0.09, 0.156)
+[node name="Blade2" type="MeshInstance3D" parent="Motor/RotatingAssembly" unique_id=1399722941]
+transform = Transform3D(-0.5000042, -0.866023, 0, 0.866023, -0.5000042, 0, 0, 0, 1, 0, -0.09, 0.156)
 material_override = SubResource("RotorMaterial")
 mesh = SubResource("RotorBladeMesh")
 
-[node name="Blade3" type="MeshInstance3D" parent="Motor/RotatingAssembly"]
-rotation = Vector3(0, 0, 4.18879)
-position = Vector3(0, -0.09, -0.156)
+[node name="Blade3" type="MeshInstance3D" parent="Motor/RotatingAssembly" unique_id=609408067]
+transform = Transform3D(-0.5000003, 0.8660252, 0, -0.8660252, -0.5000003, 0, 0, 0, 1, 0, -0.09, -0.156)
 material_override = SubResource("RotorMaterial")
 mesh = SubResource("RotorBladeMesh")
 
-[node name="MotorLabel" type="Label3D" parent="."]
-position = Vector3(3.45, -0.2, 0.65)
+[node name="MotorLabel" type="Label3D" parent="." unique_id=92922522]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.45, -0.2, 0.65)
 pixel_size = 0.002
 text = "MOTOR TRIFÁSICO"
 font_size = 20
 outline_size = 4
 
-[node name="MotorConduit" type="MeshInstance3D" parent="."]
-position = Vector3(2.5, -0.62, 0.5)
-rotation = Vector3(0, 0, 1.5708)
+[node name="MotorConduit" type="MeshInstance3D" parent="." unique_id=1061008469]
+transform = Transform3D(-3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0, 1, 2.5, -0.62, 0.5)
 material_override = SubResource("RailMaterial")
 mesh = SubResource("MotorConduitMesh")
 
-[node name="LOTOReceiver" type="Area3D" parent="."]
-position = Vector3(-1.05, -0.18, 0.32)
+[node name="LOTOReceiver" type="Area3D" parent="." unique_id=691644312]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, -0.18, 0.32)
 collision_layer = 16
 collision_mask = 2
-monitoring = true
 
-[node name="CollisionShape" type="CollisionShape3D" parent="LOTOReceiver"]
+[node name="CollisionShape" type="CollisionShape3D" parent="LOTOReceiver" unique_id=1646759810]
 shape = SubResource("ReceiverShape")
 
-[node name="LOTOLock" parent="." instance=ExtResource("5_grabbable")]
-position = Vector3(1.65, -0.16, 0.2)
-collision_layer = 2
+[node name="LOTOLock" parent="." unique_id=667052982 instance=ExtResource("5_grabbable")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, -0.16, 0.2)
 collision_mask = 9
 display_name = "Candado LOTO"
 color = Color(0.9, 0.08, 0.04, 1)
 item_id = &"loto_lock"
 
-[node name="LockVisual" type="MeshInstance3D" parent="LOTOLock"]
+[node name="LockVisual" type="MeshInstance3D" parent="LOTOLock" unique_id=318532087]
 material_override = SubResource("LockMaterial")
 mesh = SubResource("LockMesh")
 
-[node name="LockCollision" type="CollisionShape3D" parent="LOTOLock"]
+[node name="LockCollision" type="CollisionShape3D" parent="LOTOLock" unique_id=557239146]
 shape = SubResource("LockShape")
 
-[node name="LockTag" type="MeshInstance3D" parent="LOTOLock"]
-position = Vector3(0, -0.2, 0.075)
+[node name="LockTag" type="MeshInstance3D" parent="LOTOLock" unique_id=654945721]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0.075)
 material_override = SubResource("TagMaterial")
 mesh = SubResource("TagMesh")
 
-[node name="LockTagLabel" type="Label3D" parent="LOTOLock"]
-position = Vector3(0, -0.2, 0.092)
+[node name="LockTagLabel" type="Label3D" parent="LOTOLock" unique_id=1648852761]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0.092)
 pixel_size = 0.0007
 text = "PELIGRO - NO ENERGIZAR / PERSONAL TRABAJANDO"
 font_size = 12
 outline_size = 2
 
-[node name="Multimeter" parent="." instance=ExtResource("5_grabbable")]
-position = Vector3(4.25, 0.05, 0.87)
-collision_layer = 2
+[node name="Multimeter" parent="." unique_id=1811110696 instance=ExtResource("5_grabbable")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 0.05, 0.87)
 collision_mask = 9
 script = ExtResource("2_multimeter")
 display_name = "Multímetro"
@@ -954,339 +920,328 @@ voltage_port = NodePath("PortVOM")
 current_port = NodePath("Port10A")
 common_port = NodePath("PortCOM")
 
-[node name="ProtectiveBoot" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, 0, 0.005)
+[node name="ProtectiveBoot" type="MeshInstance3D" parent="Multimeter" unique_id=146734648]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.005)
 material_override = SubResource("MeterBootMaterial")
 mesh = SubResource("MeterBootMesh")
 
-[node name="MeterVisual" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, 0, 0.02)
+[node name="MeterVisual" type="MeshInstance3D" parent="Multimeter" unique_id=254085557]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.02)
 material_override = SubResource("MeterFaceMaterial")
 mesh = SubResource("MeterFaceMesh")
 
-[node name="RearStand" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, -0.22, -0.105)
-rotation = Vector3(0.45, 0, 0)
+[node name="RearStand" type="MeshInstance3D" parent="Multimeter" unique_id=825919990]
+transform = Transform3D(1, 0, 0, 0, 0.90044713, -0.43496552, 0, 0.43496552, 0.90044713, 0, -0.22, -0.105)
 material_override = SubResource("MeterMaterial")
 mesh = SubResource("MeterStandMesh")
 
-[node name="MeterCollision" type="CollisionShape3D" parent="Multimeter"]
+[node name="MeterCollision" type="CollisionShape3D" parent="Multimeter" unique_id=1844061281]
 shape = SubResource("MeterShape")
 
-[node name="Display" type="Label3D" parent="Multimeter"]
+[node name="Display" type="Label3D" parent="Multimeter" unique_id=681970378]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0.1)
 visible = false
-position = Vector3(0, 0.12, 0.1)
 pixel_size = 0.0015
 modulate = Color(0.4, 1, 0.55, 1)
 text = "--- V"
 font_size = 28
 outline_size = 4
 
-[node name="LCDViewport" type="SubViewport" parent="Multimeter"]
+[node name="LCDViewport" type="SubViewport" parent="Multimeter" unique_id=1845257370]
 size = Vector2i(320, 160)
 
-[node name="LCDBackground" type="ColorRect" parent="Multimeter/LCDViewport"]
+[node name="LCDBackground" type="ColorRect" parent="Multimeter/LCDViewport" unique_id=1870515219]
 offset_right = 320.0
 offset_bottom = 160.0
 color = Color(0.015, 0.025, 0.02, 1)
 
-[node name="LCDText" type="Label" parent="Multimeter/LCDViewport/LCDBackground"]
+[node name="LCDText" type="Label" parent="Multimeter/LCDViewport/LCDBackground" unique_id=1787317257]
+layout_mode = 0
 offset_left = 12.0
 offset_top = 18.0
 offset_right = 308.0
 offset_bottom = 142.0
 theme_override_colors/font_color = Color(0.25, 1, 0.55, 1)
 theme_override_font_sizes/font_size = 36
+text = "--- V AC"
 horizontal_alignment = 1
 vertical_alignment = 1
-text = "--- V AC"
 
-[node name="LCDScreen" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, 0.14, 0.13)
+[node name="LCDScreen" type="MeshInstance3D" parent="Multimeter" unique_id=1368546734]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0.13)
 mesh = SubResource("LCDMesh")
 
-[node name="LCDBezel" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, 0.14, 0.105)
+[node name="LCDBezel" type="MeshInstance3D" parent="Multimeter" unique_id=1268681431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0.105)
 material_override = SubResource("MeterMaterial")
 mesh = SubResource("LCDBezelMesh")
 
-[node name="SelectorKnob" type="Node3D" parent="Multimeter"]
-position = Vector3(0, -0.085, 0.12)
+[node name="SelectorKnob" type="Node3D" parent="Multimeter" unique_id=1255863846]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.085, 0.12)
 
-[node name="Knob" type="MeshInstance3D" parent="Multimeter/SelectorKnob"]
-rotation = Vector3(1.5708, 0, 0)
+[node name="Knob" type="MeshInstance3D" parent="Multimeter/SelectorKnob" unique_id=449100949]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0)
 material_override = SubResource("MeterMaterial")
 mesh = SubResource("MeterDialMesh")
 
-[node name="SelectorPointer" type="MeshInstance3D" parent="Multimeter/SelectorKnob"]
-position = Vector3(0, 0.06, 0.038)
+[node name="SelectorPointer" type="MeshInstance3D" parent="Multimeter/SelectorKnob" unique_id=1405170189]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0.038)
 material_override = SubResource("SourceMaterial")
 mesh = SubResource("SelectorPointerMesh")
 
-[node name="ModeOFF" type="Label3D" parent="Multimeter"]
-position = Vector3(0, 0.075, 0.12)
+[node name="ModeOFF" type="Label3D" parent="Multimeter" unique_id=846386333]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 0.12)
 pixel_size = 0.0008
 text = "OFF"
 font_size = 12
 outline_size = 2
 
-[node name="ModeAC" type="Label3D" parent="Multimeter"]
-position = Vector3(0.145, -0.025, 0.12)
+[node name="ModeAC" type="Label3D" parent="Multimeter" unique_id=651579254]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.145, -0.025, 0.12)
 pixel_size = 0.0008
 text = "V~"
 font_size = 12
 outline_size = 2
 
-[node name="ModeDC" type="Label3D" parent="Multimeter"]
-position = Vector3(0.12, -0.18, 0.12)
+[node name="ModeDC" type="Label3D" parent="Multimeter" unique_id=420628316]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, -0.18, 0.12)
 pixel_size = 0.0008
 text = "V DC"
 font_size = 11
 outline_size = 2
 
-[node name="ModeContinuity" type="Label3D" parent="Multimeter"]
-position = Vector3(-0.15, -0.18, 0.12)
+[node name="ModeContinuity" type="Label3D" parent="Multimeter" unique_id=1316444450]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, -0.18, 0.12)
 pixel_size = 0.0008
 text = "Ω / CONT"
 font_size = 11
 outline_size = 2
 
-[node name="ModeDiode" type="Label3D" parent="Multimeter"]
-position = Vector3(-0.16, -0.025, 0.12)
+[node name="ModeDiode" type="Label3D" parent="Multimeter" unique_id=1990060308]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.16, -0.025, 0.12)
 pixel_size = 0.0008
 text = "DIODO"
 font_size = 11
 outline_size = 2
 
-[node name="ModeLabel" type="Label3D" parent="Multimeter"]
-position = Vector3(0, -0.255, 0.13)
+[node name="ModeLabel" type="Label3D" parent="Multimeter" unique_id=1010830628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.255, 0.13)
 pixel_size = 0.001
 text = "OFF · V~ AC · V DC · Ω · DIODO"
 font_size = 12
 outline_size = 3
 
-[node name="MeterPortsLabel" type="Label3D" parent="Multimeter"]
-position = Vector3(0, -0.315, 0.13)
+[node name="MeterPortsLabel" type="Label3D" parent="Multimeter" unique_id=1678322859]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.315, 0.13)
 pixel_size = 0.001
 text = "10A · VΩmA · COM"
 font_size = 12
 outline_size = 3
 
-[node name="Port10A" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(-0.15, -0.28, 0.12)
-rotation = Vector3(1.5708, 0, 0)
+[node name="Port10A" type="MeshInstance3D" parent="Multimeter" unique_id=219841837]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, -0.15, -0.28, 0.12)
 material_override = SubResource("MeterPortWarningMaterial")
 mesh = SubResource("MeterPortMesh")
 
-[node name="PortVOM" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0, -0.28, 0.12)
-rotation = Vector3(1.5708, 0, 0)
+[node name="PortVOM" type="MeshInstance3D" parent="Multimeter" unique_id=454623638]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, -0.28, 0.12)
 material_override = SubResource("MeterPortRedMaterial")
 mesh = SubResource("MeterPortMesh")
 
-[node name="PortCOM" type="MeshInstance3D" parent="Multimeter"]
-position = Vector3(0.15, -0.28, 0.12)
-rotation = Vector3(1.5708, 0, 0)
+[node name="PortCOM" type="MeshInstance3D" parent="Multimeter" unique_id=1738266102]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0.15, -0.28, 0.12)
 material_override = SubResource("MeterPortBlackMaterial")
 mesh = SubResource("MeterPortMesh")
 
-[node name="SeriesWarning" type="Label3D" parent="Multimeter"]
-position = Vector3(-0.12, -0.35, 0.12)
+[node name="SeriesWarning" type="Label3D" parent="Multimeter" unique_id=563988992]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, -0.35, 0.12)
 pixel_size = 0.00065
 modulate = Color(1, 0.72, 0.14, 1)
 text = "10 A · SOLO EN SERIE"
 font_size = 10
 outline_size = 2
 
-[node name="RedProbe" type="Area3D" parent="Multimeter"]
-position = Vector3(-0.2, -0.4, 0)
+[node name="RedProbe" type="Area3D" parent="Multimeter" unique_id=395146254]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, -0.4, 0)
 collision_layer = 0
 collision_mask = 32
-monitoring = true
 
-[node name="CollisionShape" type="CollisionShape3D" parent="Multimeter/RedProbe"]
+[node name="CollisionShape" type="CollisionShape3D" parent="Multimeter/RedProbe" unique_id=1541036411]
 shape = SubResource("ProbeShape")
 
-[node name="TipVisual" type="MeshInstance3D" parent="Multimeter/RedProbe"]
-position = Vector3(0, 0, 0.18)
-rotation = Vector3(1.5708, 0, 0)
+[node name="TipVisual" type="MeshInstance3D" parent="Multimeter/RedProbe" unique_id=1713098549]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0.18)
 material_override = SubResource("SourceMaterial")
 mesh = SubResource("ProbeTipMesh")
 
-[node name="HandleVisual" type="MeshInstance3D" parent="Multimeter/RedProbe"]
-position = Vector3(0, 0, 0.105)
-rotation = Vector3(1.5708, 0, 0)
+[node name="HandleVisual" type="MeshInstance3D" parent="Multimeter/RedProbe" unique_id=15916971]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0.105)
 material_override = SubResource("MeterPortRedMaterial")
 mesh = SubResource("ProbeHandleMesh")
 
-[node name="BlackProbe" type="Area3D" parent="Multimeter"]
-position = Vector3(0.2, -0.4, 0)
+[node name="BlackProbe" type="Area3D" parent="Multimeter" unique_id=206113830]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.4, 0)
 collision_layer = 0
 collision_mask = 32
-monitoring = true
 
-[node name="CollisionShape" type="CollisionShape3D" parent="Multimeter/BlackProbe"]
+[node name="CollisionShape" type="CollisionShape3D" parent="Multimeter/BlackProbe" unique_id=1434375116]
 shape = SubResource("ProbeShape")
 
-[node name="TipVisual" type="MeshInstance3D" parent="Multimeter/BlackProbe"]
-position = Vector3(0, 0, 0.18)
-rotation = Vector3(1.5708, 0, 0)
+[node name="TipVisual" type="MeshInstance3D" parent="Multimeter/BlackProbe" unique_id=214573639]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0.18)
 material_override = SubResource("MeterMaterial")
 mesh = SubResource("ProbeTipMesh")
 
-[node name="HandleVisual" type="MeshInstance3D" parent="Multimeter/BlackProbe"]
-position = Vector3(0, 0, 0.105)
-rotation = Vector3(1.5708, 0, 0)
+[node name="HandleVisual" type="MeshInstance3D" parent="Multimeter/BlackProbe" unique_id=1394347572]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 0, 0, 0.105)
 material_override = SubResource("MeterPortBlackMaterial")
 mesh = SubResource("ProbeHandleMesh")
 
-[node name="RedCableStart" type="Marker3D" parent="Multimeter"]
-position = Vector3(0, -0.29, 0.12)
+[node name="RedCableStart" type="Marker3D" parent="Multimeter" unique_id=436549531]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.29, 0.12)
 
-[node name="BlackCableStart" type="Marker3D" parent="Multimeter"]
-position = Vector3(0.15, -0.29, 0.12)
+[node name="BlackCableStart" type="Marker3D" parent="Multimeter" unique_id=209671597]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, -0.29, 0.12)
 
-[node name="RedCable" type="MeshInstance3D" parent="Multimeter"]
+[node name="RedCable" type="MeshInstance3D" parent="Multimeter" unique_id=768365073]
 
-[node name="BlackCable" type="MeshInstance3D" parent="Multimeter"]
-[node name="EvaluationManager" type="Node" parent="."]
+[node name="BlackCable" type="MeshInstance3D" parent="Multimeter" unique_id=996799127]
+
+[node name="EvaluationManager" type="Node" parent="." unique_id=1404078788]
 script = ExtResource("3_evaluation")
 system_controller = NodePath("..")
 multimeter = NodePath("../Multimeter")
 status_label = NodePath("../Status")
 cabinet_door = NodePath("../CabinetDoor")
 
-[node name="Status" type="Label3D" parent="."]
-position = Vector3(0, 1.65, 0.1)
+[node name="Status" type="Label3D" parent="." unique_id=1476702835]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0.1)
 pixel_size = 0.0025
 modulate = Color(0.9, 0.95, 1, 1)
 text = "LOTO 1/3"
-font_size = 32
 outline_size = 6
 
-[node name="CabinetDoor" type="AnimatableBody3D" parent="."]
-position = Vector3(-1.34, -1.1, 0.28)
+[node name="CabinetDoor" type="AnimatableBody3D" parent="." unique_id=714218686]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.34, -1.1, 0.28)
 collision_layer = 9
 collision_mask = 0
 script = ExtResource("10_door")
 state_label = NodePath("../DoorState")
 
-[node name="DoorPanel" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(1.34, 1.1, 0)
+[node name="DoorPanel" type="MeshInstance3D" parent="CabinetDoor" unique_id=2088987532]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.34, 1.1, 0)
 material_override = SubResource("DoorMaterial")
 mesh = SubResource("DoorMesh")
 
-[node name="DoorCollision" type="CollisionShape3D" parent="CabinetDoor"]
-position = Vector3(1.34, 1.1, 0)
+[node name="DoorCollision" type="CollisionShape3D" parent="CabinetDoor" unique_id=1573285532]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.34, 1.1, 0)
 shape = SubResource("DoorShape")
 
-[node name="Handle" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(2.48, 1.1, 0.08)
+[node name="Handle" type="MeshInstance3D" parent="CabinetDoor" unique_id=626185222]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.48, 1.1, 0.08)
 material_override = SubResource("RailMaterial")
 mesh = SubResource("DoorHandleMesh")
 
-[node name="TopHinge" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(0, 2.0, 0)
+[node name="TopHinge" type="MeshInstance3D" parent="CabinetDoor" unique_id=1685569104]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 material_override = SubResource("RailMaterial")
 mesh = SubResource("HingeMesh")
 
-[node name="BottomHinge" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(0, 0.2, 0)
+[node name="BottomHinge" type="MeshInstance3D" parent="CabinetDoor" unique_id=1518929003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 material_override = SubResource("RailMaterial")
 mesh = SubResource("HingeMesh")
 
-[node name="SafetySign" type="Label3D" parent="CabinetDoor"]
-position = Vector3(1.0, 1.8, 0.055)
+[node name="SafetySign" type="Label3D" parent="CabinetDoor" unique_id=1039725834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.8, 0.055)
 pixel_size = 0.0023
-modulate = Color(1.0, 0.72, 0.1, 1)
-text = "PELIGRO\nRIESGO ELÉCTRICO\n380 V"
+modulate = Color(1, 0.72, 0.1, 1)
+text = "PELIGRO
+RIESGO ELÉCTRICO
+380 V"
 font_size = 22
 outline_size = 5
 
-[node name="DoorSealLeft" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(0.05, 1.1, 0.047)
+[node name="DoorSealLeft" type="MeshInstance3D" parent="CabinetDoor" unique_id=1752157664]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 1.1, 0.047)
 material_override = SubResource("DoorSealMaterial")
 mesh = SubResource("DoorSealVerticalMesh")
 
-[node name="DoorSealRight" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(2.63, 1.1, 0.047)
+[node name="DoorSealRight" type="MeshInstance3D" parent="CabinetDoor" unique_id=739994535]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.63, 1.1, 0.047)
 material_override = SubResource("DoorSealMaterial")
 mesh = SubResource("DoorSealVerticalMesh")
 
-[node name="DoorSealTop" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(1.34, 2.15, 0.047)
+[node name="DoorSealTop" type="MeshInstance3D" parent="CabinetDoor" unique_id=1635760617]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.34, 2.15, 0.047)
 material_override = SubResource("DoorSealMaterial")
 mesh = SubResource("DoorSealHorizontalMesh")
 
-[node name="DoorSealBottom" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(1.34, 0.05, 0.047)
+[node name="DoorSealBottom" type="MeshInstance3D" parent="CabinetDoor" unique_id=743729306]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.34, 0.05, 0.047)
 material_override = SubResource("DoorSealMaterial")
 mesh = SubResource("DoorSealHorizontalMesh")
 
-[node name="DoorLock" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(2.48, 1.8, 0.085)
-rotation = Vector3(1.5708, 0, 0)
+[node name="DoorLock" type="MeshInstance3D" parent="CabinetDoor" unique_id=2055647056]
+transform = Transform3D(1, 0, 0, 0, -3.6199901e-06, -1, 0, 1, -3.6199901e-06, 2.48, 1.8, 0.085)
 material_override = SubResource("RailMaterial")
 mesh = SubResource("DoorLockMesh")
 
-[node name="DrawingPocket" type="MeshInstance3D" parent="CabinetDoor"]
-position = Vector3(0.68, 0.62, 0.055)
+[node name="DrawingPocket" type="MeshInstance3D" parent="CabinetDoor" unique_id=1083376856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.68, 0.62, 0.055)
 material_override = SubResource("PanelMaterial")
 mesh = SubResource("DoorPocketMesh")
 
-[node name="DrawingPocketLabel" type="Label3D" parent="CabinetDoor"]
-position = Vector3(0.68, 0.62, 0.078)
+[node name="DrawingPocketLabel" type="Label3D" parent="CabinetDoor" unique_id=1577477834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.68, 0.62, 0.078)
 pixel_size = 0.001
 text = "PORTAPLANOS"
 font_size = 12
 outline_size = 2
 
-[node name="DoorState" type="Label3D" parent="."]
-position = Vector3(-0.7, 0.96, 0.42)
+[node name="DoorState" type="Label3D" parent="." unique_id=1113462873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.96, 0.42)
 pixel_size = 0.002
 text = "PUERTA CERRADA · CLIC PARA ABRIR"
 font_size = 20
 outline_size = 4
 
-[node name="ElectricalController" type="Node3D" parent="." unique_name_in_owner=true]
+[node name="ElectricalController" type="Node3D" parent="." unique_id=738803021]
 script = ExtResource("1_controller")
 
-[node name="IndustrialPanelComponents" type="Node3D" parent="."]
+[node name="IndustrialPanelComponents" type="Node3D" parent="." unique_id=486658755]
 script = ExtResource("12_industrial_panel")
 
-[node name="ClampMeter" parent="." instance=ExtResource("13_clamp_meter")]
-position = Vector3(5.35, -0.08, 0.55)
+[node name="ClampMeter" parent="." unique_id=1111461765 instance=ExtResource("13_clamp_meter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.35, -0.08, 0.55)
 
-[node name="WorkshopEnhancements" type="Node3D" parent="."]
+[node name="WorkshopEnhancements" type="Node3D" parent="." unique_id=1948500265]
 script = ExtResource("11_workshop")
 
-[node name="DesktopFPSPlayer" type="CharacterBody3D" parent="."]
-position = Vector3(1.2, -1.1, 1.8)
-rotation = Vector3(0, 0.6, 0)
+[node name="DesktopFPSPlayer" type="CharacterBody3D" parent="." unique_id=788161393]
+transform = Transform3D(0.8253356, 0, 0.5646425, 0, 1, 0, -0.5646425, 0, 0.8253356, 1.2, -1.1, 1.8)
 collision_layer = 4
-collision_mask = 1
 floor_snap_length = 0.2
 script = ExtResource("8_desktop_fps")
 
-[node name="CollisionShape" type="CollisionShape3D" parent="DesktopFPSPlayer"]
-position = Vector3(0, 0.85, 0)
+[node name="CollisionShape" type="CollisionShape3D" parent="DesktopFPSPlayer" unique_id=2076442816]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
 shape = SubResource("DesktopPlayerShape")
 
-[node name="Camera3D" type="Camera3D" parent="DesktopFPSPlayer"]
-position = Vector3(0, 1.65, 0)
-current = false
+[node name="Camera3D" type="Camera3D" parent="DesktopFPSPlayer" unique_id=1199938751]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 
-[node name="RayCast3D" type="RayCast3D" parent="DesktopFPSPlayer/Camera3D"]
+[node name="RayCast3D" type="RayCast3D" parent="DesktopFPSPlayer/Camera3D" unique_id=1816775901]
 target_position = Vector3(0, 0, -4)
 collision_mask = 59
 collide_with_areas = true
 
-[node name="ShapeCast3D" type="ShapeCast3D" parent="DesktopFPSPlayer/Camera3D"]
+[node name="ShapeCast3D" type="ShapeCast3D" parent="DesktopFPSPlayer/Camera3D" unique_id=159081882]
 shape = SubResource("DesktopAimShape")
 target_position = Vector3(0, 0, -4)
+margin = 0.01
 collision_mask = 59
 collide_with_areas = true
-margin = 0.01
 
-[node name="HoldAnchor" type="Marker3D" parent="DesktopFPSPlayer/Camera3D"]
-position = Vector3(0.3, -0.25, -0.65)
+[node name="HoldAnchor" type="Marker3D" parent="DesktopFPSPlayer/Camera3D" unique_id=294820843]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, -0.25, -0.65)
