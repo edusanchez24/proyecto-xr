@@ -7,6 +7,8 @@ extends VRGrabbable
 @export var jaw_sensor: Area3D
 
 var jaws_closed: bool = false
+## Escala de la pinza; las mordazas fijan su posición al animarse.
+var visual_scale: float = 1.0
 var _target_conductor: Area3D
 var _manual_target: bool = false
 
@@ -66,8 +68,8 @@ func _update_jaws() -> void:
 	if jaw_left == null or jaw_right == null:
 		return
 	var closed_offset := 0.0 if jaws_closed else 0.055
-	jaw_left.position.x = -0.07 - closed_offset
-	jaw_right.position.x = 0.07 + closed_offset
+	jaw_left.position.x = (-0.07 - closed_offset) * visual_scale
+	jaw_right.position.x = (0.07 + closed_offset) * visual_scale
 
 func _update_reading() -> void:
 	if reading_display == null:

@@ -11,6 +11,11 @@ var _base_transform: Transform3D
 func _ready() -> void:
 	_base_transform = transform
 
+## Mueve la palanca de sitio conservando su posición ON/OFF.
+func set_rest_transform(rest: Transform3D) -> void:
+	_base_transform = rest
+	transform = _base_transform * Transform3D(Basis(Vector3.FORWARD, -lerpf(-deg_to_rad(angle_limit), deg_to_rad(angle_limit), value)), Vector3.ZERO)
+
 func begin_grab(anchor: Node3D) -> bool:
 	if is_instance_valid(_anchor):
 		return false

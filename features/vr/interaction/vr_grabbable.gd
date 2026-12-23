@@ -53,6 +53,15 @@ func offset_for_teleport(offset: Vector3) -> void:
 func can_socket() -> bool:
 	return not _pending_reset and not is_instance_valid(held_by)
 
+## Cambia el lugar de retorno del objeto y lo lleva allí.
+func get_spawn() -> Transform3D:
+	return _spawn_transform
+
+func set_spawn(target: Transform3D) -> void:
+	_spawn_transform = target
+	global_transform = target
+	reset_object()
+
 func reset_object() -> void:
 	held_by = null
 	freeze = false

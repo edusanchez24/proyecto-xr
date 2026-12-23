@@ -37,7 +37,7 @@ size = Vector3(0.25, 0.43, 0.14)
 [sub_resource type="SphereShape3D" id="ClampJawSensorShape"]
 radius = 0.17
 
-[node name="ClampMeter" type="RigidBody3D"]
+[node name="ClampMeter" type="RigidBody3D" node_paths=PackedStringArray("reading_display", "jaw_left", "jaw_right", "jaw_sensor")]
 collision_layer = 2
 collision_mask = 9
 script = ExtResource("1_clamp")

@@ -56,7 +56,10 @@ var _scenario_ids: Array[StringName] = [
 	&"f1_blown_live_power",
 	&"km1_welded",
 	&"floating_pe",
-	&"analog_ref_open"
+	&"analog_ref_open",
+	&"phase_loss_l2",
+	&"socket_fault",
+	&"overload_socket"
 ]
 var _scenario_index: int = 0
 var _scenario_previous_button: VRButton
@@ -72,6 +75,8 @@ var _repair_f002_button: VRButton
 var _exam_hidden: bool = false
 var _exam_reveal_name: String = ""
 var _exam_completed: bool = false
+## En práctica guiada y examen, GameFlow escribe la tablet.
+var tablet_override: Callable
 
 func _ready() -> void:
 	_build_tablet()
@@ -117,12 +122,12 @@ func _build_tablet() -> void:
 	table_box.size = table_mesh.size
 	table_shape.shape = table_box
 	table.add_child(table_shape)
-	get_parent().add_child(table)
+	get_parent().add_child.call_deferred(table)
 
 	var tablet := Node3D.new()
 	tablet.name = "WorkshopTablet"
 	tablet.position = Vector3(5.0, 0.4, 0.5)
-	get_parent().add_child(tablet)
+	get_parent().add_child.call_deferred(tablet)
 	var panel := StaticBody3D.new()
 	panel.name = "TabletPanel"
 	panel.collision_layer = 1
@@ -164,7 +169,7 @@ func _build_tablet() -> void:
 	_tablet_label.offset_bottom = -12.0
 	_tablet_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tablet_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_tablet_label.add_theme_font_size_override("font_size", 20)
+	_tablet_label.add_theme_font_size_override("font_size", 17)
 	_tablet_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.75))
 	ui_root.add_child(_tablet_label)
 
@@ -419,6 +424,17 @@ func _restart_practice() -> void:
 	_exam_reveal_name = ""
 	_update_tablet()
 
+## Partida nueva con semilla: reinicia la práctica y oculta qué falla salió.
+func start_seeded_practice(value: int, advanced: bool = false, forced: StringName = &"") -> void:
+	var scenarios := electrical.set_seed(value, forced, advanced)
+	_restart_practice()
+	electrical.apply_scenario(scenarios[0])
+	_scenario_index = _scenario_ids.find(scenarios[0])
+	_exam_hidden = scenarios[0] != &"nominal"
+	electrical.hidden_exam_scenario = scenarios[0] if _exam_hidden else &""
+	_diagnostic = "SEED %d. Inspeccione, mida y diagnostique de forma segura." % value
+	_update_tablet()
+
 func _on_power_state_changed(_is_powered: bool) -> void:
 	_update_tablet()
 
@@ -534,6 +550,12 @@ func _on_loto_completed() -> void:
 func _update_tablet() -> void:
 	if _tablet_label == null:
 		return
+	if tablet_override.is_valid():
+		var text: String = tablet_override.call()
+		# La letra crece cuando hay pocas líneas y se ajusta para que el reporte quepa.
+		_tablet_label.add_theme_font_size_override("font_size", clampi(int(250.0 / float(text.count("\n") + 1)), 14, 22))
+		_tablet_label.text = text
+		return
 	var lines := PackedStringArray(["TALLER ELÉCTRICO · PRÁCTICAS"])
 	if _exam_hidden:
 		lines.append("MODO EXAMEN: Diagnostica y resuelve la falla de forma segura")
@@ -549,11 +571,11 @@ func _update_tablet() -> void:
 	])
 	if electrical.emergency_stop_active:
 		lines.append("SEGURIDAD: emergencia enclavada; gire el aro para rearmar 24 V DC.")
-	if electrical.f1_open:
+	if electrical.f1_open and not _exam_hidden:
 		lines.append("DIAGNÓSTICO: compare F1 entrada/salida en continuidad (circuito aislado).")
-	if electrical.f2_open:
+	if electrical.f2_open and not _exam_hidden:
 		lines.append("DIAGNÓSTICO: F2 abierto; la unidad de prueba está aislada.")
-	if electrical.phase_l2_open:
+	if electrical.phase_l2_open and not _exam_hidden:
 		lines.append("DIAGNÓSTICO: compare tensiones entre fases y cada fase contra N.")
 	if meter.instrument_fault != Multimeter.InstrumentFault.NONE:
 		lines.append("INSTRUMENTO: punta roja abierta; la prueba Live-Dead-Live debe fallar.")
@@ -595,8 +617,30 @@ func _update_tablet() -> void:
 	lines.append("SIGUIENTE: " + _next_instruction())
 	_tablet_label.text = "\n".join(lines)
 
+func set_exam_hidden(hidden: bool) -> void:
+	_exam_hidden = hidden
+	electrical.state_changed.emit()
+
+func stop_timer() -> void:
+	_exam_completed = true
+
+func refresh_tablet() -> void:
+	_update_tablet()
+
+func repair_safety_gate(action_name: String) -> bool:
+	return _repair_safety_gate(action_name)
+
+func is_exam_hidden() -> bool:
+	return _exam_hidden
+
+## Objetivo breve para el HUD; en examen no delata la falla.
+func current_objective() -> String:
+	if _exam_hidden:
+		return "EXAMEN · Diagnostique, aísle y repare de forma segura."
+	return "OBJETIVO · " + _next_instruction()
+
 func _next_instruction() -> String:
-	var fault_instruction := str(FAULT_INSTRUCTIONS.get(electrical.active_fault_scenario, ""))
+	var fault_instruction := "" if _exam_hidden else str(FAULT_INSTRUCTIONS.get(electrical.active_fault_scenario, ""))
 	if not fault_instruction.is_empty():
 		return fault_instruction
 	if electrical.emergency_stop_active:

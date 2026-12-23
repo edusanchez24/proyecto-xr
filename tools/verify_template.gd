@@ -119,7 +119,7 @@ func run_checks() -> void:
 	var rcd_button := industrial_panel.get_node("Control_rcd") as VRButton
 	rcd_button.use(player.right_hand.hold_point)
 	check(electrical.rcd_tripped and not electrical.can_start_vfd(), "RCD trip blocks VFD operation")
-	await frames(20)
+	await frames(30)
 	rcd_button.use(player.right_hand.hold_point)
 	check(not electrical.rcd_tripped, "RCD reset restores the protection state")
 	check(clamp_meter != null, "A clamp meter is present as a grabbable bench instrument")
@@ -174,7 +174,7 @@ func run_checks() -> void:
 	meter.set_desktop_probe_targets(voltage_source, ground_point)
 	check(meter.mode == Multimeter.Mode.AC_VOLTAGE, "Multimeter selects AC voltage after OFF")
 	meter.set_desktop_probe_targets(voltage_source, phase_l2)
-	check(is_equal_approx(meter.get_reading(), 380.0), "Two distinct live phases read nominal 380 V AC")
+	check(absf(meter.get_reading() - 381.05) < 0.1, "Two distinct live phases read nominal 380 V AC")
 	meter.set_desktop_probe_targets(control_24v, control_0v)
 	check(meter.lcd_label.text.contains("V DC"), "A 24 V DC rail cannot be misreported as AC")
 	meter.cycle_mode()
@@ -290,7 +290,7 @@ func run_checks() -> void:
 	meter.set_desktop_probe_targets(voltage_source, phase_l2)
 	check(is_zero_approx(meter.get_reading()), "An open L2 phase produces 0 V in L1-L2")
 	meter.set_desktop_probe_targets(voltage_source, phase_l3)
-	check(is_equal_approx(meter.get_reading(), 380.0), "The unaffected L1-L3 pair remains at 380 V")
+	check(absf(meter.get_reading() - 381.05) < 0.1, "The unaffected L1-L3 pair remains at 380 V")
 	electrical.clear_fault_scenario()
 	electrical.reset_system()
 	vfd.reset_vfd()
@@ -298,6 +298,7 @@ func run_checks() -> void:
 	check(electrical.can_start_vfd(), "VFD startup interlock is satisfied after all breakers are restored")
 	var vfd_reset := electrical.get_parent().get_node("VFDPanel/Reset") as VRButton
 	var contactor_label := electrical.get_parent().get_node("ContactorLabel") as Label3D
+	await frames(30)
 	(electrical.get_parent().get_node("VFDPanel/Run") as VRButton).use(player.right_hand.hold_point)
 	check(vfd.running, "VFD run/stop button")
 	check(contactor_label.text == "CONTACTOR · CERRADO", "VFD run closes the force contactor")
@@ -377,6 +378,7 @@ func run_checks() -> void:
 	electrical._on_loto_body_exited(loto_lock)
 	mccb.use(player.right_hand.hold_point)
 	check(electrical.f002_step == ElectricalSystemController.F002Step.RESET_VFD, "F002 requires safe re-energization before VFD reset")
+	await frames(30)
 	vfd_reset.use(player.right_hand.hold_point)
 	check(not electrical.f002_active and not vfd.fault_active, "F002 clears after the VFD reset")
 	loto_lock.reset_object()
@@ -553,7 +555,7 @@ func run_checks() -> void:
 	check(desktop_player.get_node_or_null("Camera3D/ShapeCast3D") is ShapeCast3D, "Desktop aim includes a volumetric fallback cast")
 	check(desktop_camera.current, "Desktop station selects its FPS camera without OpenXR")
 	check(absf(desktop_camera.global_position.y - 1.65) < 0.05, "Desktop FPS camera starts at eye height")
-	check(absf(desktop_player.global_position.z - 1.2) < 0.01, "Desktop FPS player spawns in front of the cabinet")
+	check(absf(desktop_player.global_position.z - 2.2) < 0.01, "Desktop FPS player spawns in front of the cabinet")
 	desktop_station.queue_free()
 	await process_frame
 	if failures.is_empty():

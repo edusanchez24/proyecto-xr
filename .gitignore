@@ -22,3 +22,6 @@ mono_crash.*.json
 
 # Local verification captures
 /tools/lab_preview.png
+
+# Exportaciones
+build/

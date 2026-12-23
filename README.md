@@ -1,68 +1,122 @@
-# Plantilla VR · Godot 4.7 / Quest 3
+# Sala de Aprendizaje Eléctrico y Control Industrial XR
 
-Base reutilizable de realidad virtual con OpenXR para Oculus / Meta Quest 3. Nace del campo de pruebas XR de INACAP Renca 2026. Las referencias de interacción son VRChat y Half-Life: Alyx; la plantilla aporta locomoción y manipulación para construir experiencias propias.
+Simulador en primera persona para practicar diagnóstico eléctrico, medición segura y bloqueo LOTO en baja tensión (220 V AC, 380 V AC y 24 V DC) sin exponerse a tensión real. Está pensado para estudiantes de Electricidad y de Automatización y Robótica de INACAP Sede Renca.
 
-## Probar
+Hecho en Godot 4.7 (renderizador Mobile) sobre una plantilla VR con OpenXR para Meta Quest 3 / 3S. Funciona en PC con teclado y ratón.
 
-Abre `project.godot` con Godot 4.7.2 y ejecuta con F5. La escena principal `examples/electrical_training/electrical_training.tscn` contiene el tablero eléctrico, su mesa de trabajo y un área despejada para el jugador. Si OpenXR está inicializado se utiliza el visor; en PC sin runtime se activa la primera persona de escritorio. En Android, un fallo de OpenXR cierra la aplicación con error. La sala de demostración general sigue disponible en `examples/interaction_lab/interaction_lab.tscn`.
+> Es un modelo didáctico: las lecturas, corrientes y protecciones están simplificadas. No reemplaza la instrucción en taller ni los procedimientos de la institución.
+
+## Cómo ejecutar
+
+1. Abre `project.godot` con Godot 4.7.2.
+2. Pulsa F5. La escena principal es `examples/electrical_training/electrical_training.tscn`.
+3. Elige una modalidad en el menú de inicio.
 
 Desde PowerShell, en la raíz:
 
 ```powershell
 .\tools\vr.ps1 -Mode Desktop
-# Alternativa para PC con soporte Vulkan limitado:
+# PC con soporte Vulkan limitado:
 .\tools\vr.ps1 -Mode Desktop -Compatibility
-# Visor conectado mediante su runtime OpenXR, por ejemplo Quest Link:
+# Visor mediante su runtime OpenXR (por ejemplo, Quest Link):
 .\tools\vr.ps1 -Mode XR
-# Verificación sin visor:
-.\tools\vr.ps1 -Mode Verify
 ```
 
-El helper acepta `-GodotPath` o `GODOT_PATH`. La instalación local está en `X:\godot`; allí están los ejecutables normal y `_console.exe`.
+El helper acepta `-GodotPath` o la variable `GODOT_PATH`. Argumentos opcionales del juego, después de `--`: `--seed=123456` inicia ese caso sin menú y `--no-menu` omite el menú.
+
+## Modalidades
+
+| Modalidad | Qué muestra | Cómo termina |
+| --- | --- | --- |
+| Práctica guiada | Nombre de la falla y pasos pendientes | Al pulsar ENTREGAR con todos los pasos cumplidos |
+| Examen aleatorio | Falla oculta; panel e indicadores no la delatan | Igual, además de las condiciones de fallo |
+| Laboratorio libre | Selectores de escenarios y fallas de la tablet | No se evalúa |
+
+Cada partida usa una **SEED**. La misma SEED, en la misma modalidad, repite tensiones, estado de las tomas y falla.
+
+### Flujo de una misión
+
+1. Inspeccionar: abrir el tablero.
+2. Medir con el multímetro.
+3. Elegir el diagnóstico en la tablet y pulsar **CONFIRMAR**.
+4. Si la falla está en el tablero: probar el instrumento, bajar el MCCB, medir 0 V en L1, L2 y L3, instalar el candado y volver a probar el instrumento.
+5. Corregir con **REPARAR** o con la maniobra física que corresponda.
+6. Restablecer la energía y verificar midiendo.
+7. Pulsar **ENTREGAR**.
+
+### Evaluación
+
+- Se parte con 100 puntos de seguridad. Una maniobra insegura descuenta 10, golpear un instrumento descuenta 5 y un diagnóstico errado descuenta 15.
+- Fallo: tres diagnósticos errados, o puntaje en 0. En examen, también un cortocircuito (fallo inmediato) o entregar con menos de 60 puntos.
+- El reporte (resultado, tiempo, pasos, infracciones y mediciones) se muestra en pantalla y se guarda como `reporte_<SEED>.txt` en la carpeta de usuario de Godot. En Windows: `%APPDATA%\Godot\app_userdata\Godot VR Template\`.
+
+Estas reglas son criterios del proyecto; se deben ajustar a la pauta de evaluación que corresponda.
+
+## Escenarios
+
+| Escenario | Qué ocurre | Cómo se resuelve |
+| --- | --- | --- |
+| Sin falla | Instalación normal | Medir una toma, completar LOTO y arrancar el motor |
+| F002 | Q3 disparado | MCCB OFF, 0 V, LOTO, rearmar Q3, restablecer y RESET en el variador |
+| Punta dañada | El multímetro marca 0 V en puntos energizados | Reemplazar puntas y comprobar en una fuente viva |
+| Fusible F1 abierto | Sin 24 V DC con la potencia viva | LOTO y reparación |
+| Contactor KM1 soldado | La salida sigue viva tras detener | LOTO y reparación |
+| Tierra PE desconectada | Fase a PE marca 0 V de forma engañosa | LOTO y reparación |
+| Lazo 0-10 V abierto | Variador en marcha y motor detenido | LOTO y reparación |
+| Pérdida de fase L2 | L2 sin tensión | LOTO y reparación |
+| Falla en T-03 | Polaridad invertida, sin tierra, sin alimentación o sobretensión | Bajar Q4, verificar 0 V, reparar y subir Q4 |
+| Sobrecarga de enchufes | Dos calefactores disparan Q4 | Desenchufar una carga y rearmar Q4 |
+
+La modalidad avanzada (`Shift+N`) combina dos fallas.
+
+Las tensiones varían por partida: normalmente entre 212 y 231 V fase-neutro, con perfiles de baja (182 a 198 V) y sobretensión (244 a 258 V). El mando va de 23,2 a 24,6 V DC.
+
+## La sala
+
+Sala de 6 × 5 × 3 m con zona de trabajo seguro a 1 m del tablero.
+
+- **Tablero principal:** MCCB, Q1 a Q3, fusible F1, fuente 24 V DC, contactor, variador, bornes, barras N y PE. En la puerta: parada de emergencia, marcha y parada.
+- **Compartimento de control:** diferencial, fusibles, relé de fases, relé térmico, PLC, selector Manual/0/Auto y relé de seguridad.
+- **Muro de tomas:** T-01 (baja), T-02, T-03, T-04 con regleta, T-3F trifásica, Q4 de 10 A y una fuente de prueba viva de 220 V independiente del tablero.
+- **Cargas:** una lámpara de 100 W y dos calefactores de 1600 W enchufables.
+- **Instrumentos:** multímetro, pinza amperimétrica y candado LOTO, sobre la mesa junto a la tablet.
+- **Otros:** motor trifásico con bornera, pizarra de referencia, interruptor de luces y zona de práctica de agarre.
 
 ## Controles
 
-| Acción | Quest / Touch | Escritorio |
-| --- | --- | --- |
-| Caminar | Stick izquierdo | WASD |
-| Correr | — | Shift |
-| Giro / mirar | Stick derecho horizontal | Ratón |
-| Tomar / soltar instrumentos | Grip | Espacio o clic izquierdo al apuntar |
-| Accionar puerta, protecciones, VFD y tablet | Gatillo / rayo | Clic izquierdo |
-| Cambiar modo del multímetro / colocar candado LOTO | Gatillo con el multímetro agarrado | E mientras sostienes el objeto |
-| Referencia de medida | — | T cicla N/PE, fases y puntos de continuidad |
-| Medir con el multímetro | Acercar las puntas | Clic derecho o F mientras lo sostienes |
-| Mirar / agacharse | Movimiento físico del visor | Ratón para mirar |
-| Liberar / capturar ratón | — | Esc |
+### PC
 
-En PC se inicia en primera persona frente a la estación eléctrica, con movimiento WASD y colisiones. En VR se mantienen el teletransporte, el giro por pasos y las interacciones con mandos; el modo sentado añade altura configurable al origen sin sobrescribir la pose del visor.
+| Acción | Tecla |
+| --- | --- |
+| Moverse / correr | WASD / Shift |
+| Agacharse | C o Ctrl |
+| Usar o tomar | Clic izquierdo (Espacio también toma y suelta) |
+| Soltar | G |
+| Lanzar | Mantener y soltar Q (también Shift+G o clic medio) |
+| Medir, enchufar o desenchufar | F o clic derecho |
+| Dial, mordaza, candado, liberar seta | E |
+| Borne VΩmA / 10 A | B (con multímetro en mano; también la rueda) |
+| Referencia de la punta negra | T |
+| Inspeccionar el instrumento | Mantener Z (Tab lo fija) |
+| Reubicar frente al tablero | R |
+| Partida nueva / avanzada | N / Shift+N |
+| Escribir SEED | M |
+| Menú / ayuda / cursor | P / H / Esc |
 
-## Laboratorio de ejemplo
+El borne de 10 A es para mediciones en serie. En paralelo sobre un punto energizado provoca cortocircuito.
 
-Estaciones identificadas y panel de progreso:
+### Visor (OpenXR)
 
-- Agarre de cubos con ambas manos, con propiedad exclusiva por objeto. El área de mano prioriza agarre cercano; el rayo permite agarre a distancia.
-- Lanzamiento con velocidad de mano limitada y cesto receptor mediante Area3D.
-- Linterna: tomar con Grip y encender / apagar con gatillo.
-- Botones en el mundo mediante rayo o proximidad + gatillo.
-- Palanca: Grip + arrastre, valor de 0 a 1. El gatillo alterna extremos como alternativa de escritorio.
-- Encaje de la llave verde: soltarla en el aro bloquea el objeto y abre la puerta; retirarla cierra la puerta.
-- Suelo, rampa y plataforma para locomoción. Arco y marcador de teletransporte: verde válido, rojo bloqueado.
-- Reinicio de objetos, jugador, puerta, encaje y progreso sin recargar la escena.
-- Estación eléctrica LOTO: prueba del multímetro antes y después, MCCB OFF, verificación de 0 V en L1/L2/L3 contra N/PE y colocación del candado; los intentos inseguros generan retroalimentación crítica.
+| Acción | Control |
+| --- | --- |
+| Moverse | Stick izquierdo y teletransporte |
+| Girar | Stick derecho, por pasos |
+| Tomar, soltar y lanzar | Grip |
+| Accionar o cambiar el dial | Gatillo |
+| Enchufar una carga | Soltarla junto a la toma |
+| Elegir modalidad, diagnosticar, reparar y entregar | Botones de la tablet |
 
-La estación eléctrica incorpora dos secciones de gabinete abatibles: potencia trifásica y control/PLC, con placa metálica, rieles DIN, canaletas segregadas, identificación X1/X2/X3 y señalética de riesgo. Incluye MCCB, Q1–Q3, diferencial RCD, relé supervisor de fases, fuente 24 V DC, fusibles F1/F2, contactores KM1/KM2, relé térmico, relé de seguridad, PLC con entrada digital y salida analógica 0–10 V, switch Ethernet, analizador de red/HMI, barras N/PE y puntos de medida. Los pulsadores locales, modo Manual/0/Auto, pruebas y rearme de protecciones, selección de fallas, controles PLC/HMI, puertas y bornes son interactuables con los controladores VR y de escritorio. La seta enclavable corta el mando y exige desenclavar y rearmar SR1.
-
-El multímetro modela V~ AC, V DC, continuidad y prueba de diodos (0,68 V nominal directa y OL inversa, solo en circuito desenergizado). La consigna del PLC representa 0–10 V proporcional a la referencia de frecuencia. La pinza amperimétrica es recogible y mide la corriente didáctica del conductor L1 cuando se cierra la mordaza sobre él; la lectura es un modelo de entrenamiento, no una simulación electromagnética. La tablet permite seleccionar F002, F1 abierto, F2 abierto, L2 abierta o punta roja abierta. La carcasa, señalética y geometría usan materiales de bajo coste para Mobile; el VFD advierte que su salida PWM requiere instrumentación apropiada.
-
-La tablet 3D permite seleccionar LOTO, operación del VFD o diagnóstico F002; su checklist muestra estado, cronómetro, diagnóstico y próxima acción. La práctica LOTO exige probar el instrumento, abrir la puerta de potencia, cortar el MCCB, medir 0 V en las tres fases contra N/PE, aplicar el candado y volver a probarlo. La pinza mide corriente alrededor de un conductor individual; el borne 10 A del multímetro sigue reservado para una medición en serie y nunca debe ponerse en paralelo. En escritorio, el HUD muestra el objetivo y las teclas; Espacio toma/suelta instrumentos, E cambia el modo o abre/cierra la pinza, y F/Clic derecho mide. El controlador FPS se elimina si OpenXR está inicializado. El modo Mobile/OpenXR permanece configurado, pero las nuevas escenas, compilación y exportación deben validarse con Godot 4.7.2 y hardware antes de afirmar compatibilidad de runtime.
-
-### Progresión didáctica sugerida
-
-- **Ingeniería Eléctrica:** comparar L1–L2, L2–L3 y L1–L3 para localizar pérdida de L2; aislar y verificar F1 mediante continuidad; comprobar Live-Dead-Live cuando una punta está abierta; comparar resistencias U/V/W; observar polaridad directa/inversa del diodo de rueda libre.
-- **Automatización y Robótica:** rastrear la alimentación de mando 24 V DC antes/después de F1 y la seta; verificar continuidad de Start/Stop, paro de emergencia NC y retención 13–14 NO; separar habilitación digital del VFD de la consigna analógica 0–10 V.
-- **Retroalimentación gradual:** tras errores repetidos, presentar una pista con bornes, escala y orden de aislamiento; no entregar la lectura correcta antes de que el estudiante elija rango, puntos de prueba y referencias.
-- **Seguridad:** continuidad/diodos solo con circuito aislado y ausencia de tensión verificada. Un fusible de entrada 10 A abierto normalmente no se detecta midiendo tensión V~; la práctica de Live-Dead-Live usa una punta abierta para que la comprobación sea eléctricamente significativa.
+En visor no hay menú plano ni HUD.
 
 ## Organización
 
@@ -73,7 +127,8 @@ features/vr/
   locomotion/   teletransporte y validación de destino
   interaction/  objetos, botones, linterna, palanca, encaje, puerta y estación eléctrica LOTO
   session/      ciclo de vida OpenXR y límite físico
-examples/interaction_lab/  sala y conexiones entre estaciones
+examples/electrical_training/  escena principal y sala
+examples/interaction_lab/  laboratorio de la plantilla
 tools/                    ejecución, generación y verificación
 scenes/                   entradas de compatibilidad del proyecto original
 ```
@@ -125,7 +180,7 @@ scenes/xr_main.tscn y scenes/grabbable_cube.tscn conservan sus UID y delegan en 
 - Giro alrededor de la cabeza y compensación de desplazamiento físico al teletransportar. Agacharse adapta la cápsula; el tracking permanece bajo control del runtime.
 - Si la cabeza entra en un sólido virtual, la vista se oscurece hasta que salga. El aviso de proximidad utiliza XRInterface.get_play_area() cuando está disponible. El límite físico no restringe los destinos del mundo virtual.
 - Pérdida de foco / sesión pausa simulación, silencia audio y libera agarres; al volver se restaura el estado previo. Perder tracking invalida entradas y no confirma teletransporte pendiente.
-- Mobile/Vulkan, una luz principal sin sombras y geometría sencilla. Se solicita 90 Hz cuando el runtime lo admite y los ticks de física se ajustan a la frecuencia informada. Los 90 FPS deben medirse en Quest 3.
+- Mobile/Vulkan, luces sin sombras y geometría sencilla (la sala usa una luz direccional y luces puntuales de bajo alcance). Se solicita 90 Hz cuando el runtime lo admite y los ticks de física se ajustan a la frecuencia informada. Los 90 FPS deben medirse en Quest 3.
 
 El límite del runtime sigue siendo la referencia física; algunos runtimes no exponen su polígono y el aviso adicional no se muestra.
 
@@ -137,10 +192,42 @@ Instala plantillas de exportación de la misma versión, JDK 17 y Android SDK; c
 
 Referencias oficiales: [configuración XR](https://docs.godotengine.org/en/stable/tutorials/xr/setting_up_xr.html), [sesión y foco](https://docs.godotengine.org/en/stable/tutorials/xr/a_better_xr_start_script.html), [deploy Android](https://docs.godotengine.org/en/stable/tutorials/xr/deploying_to_android.html) y [trackers y poses OpenXR](https://github.com/godotengine/godot/blob/master/modules/openxr/openxr_interface.cpp).
 
-## Verificación y límites
+## Exportar a Windows
 
-**tools/verify_template.gd** usa el motor real: entrada desktop y trackers XR simulados, dirección de sticks, poses, colisiones, compensación de cabeza, destinos inválidos, agarre mantenido y exclusivo, límites de lanzamiento, encaje y extracción, linterna, foco, reinicio y ejecución aislada de escenas. También comprueba estados MCCB/Q1–Q3, puerta, medición, mandos del VFD y secuencia F002. Sale con código 1 si falla una condición.
+Preset **Windows Desktop** (x86_64, con los recursos incrustados). En Godot: **Proyecto → Exportar → Windows Desktop**; la salida es `build/windows/SalaElectricaXR.exe`. Requiere las plantillas de exportación de la misma versión del motor (**Editor → Administrar plantillas de exportación**). La carpeta `build/` no se versiona.
 
-Antes de distribuir, completa [docs/quest_validation.md](docs/quest_validation.md). Las pruebas automáticas no comprueban tracking físico, háptica real, confort ni rendimiento del APK. Esta base usa mandos; seguimiento de manos, avatares multijugador, escalada, inventarios y armas son extensiones específicas del producto.
+## Verificación
 
-Las escenas están guardadas y listas para editar. **tools/vr.ps1 -Mode Rebuild sobrescribe cambios de diseño**: úsalo solo para reconstruir defaults a partir de tools/build_template.gd.
+`tools/vr.ps1 -Mode Verify` ejecuta la verificación de la plantilla (`tools/verify_template.gd`). Las verificaciones del simulador se ejecutan aparte, después de importar el proyecto:
+
+```powershell
+$godot = 'X:\godot\Godot_v4.7.2-stable_win64_console.exe'
+& $godot --headless --xr-mode off --path . --script res://tools/verify_phase2.gd -- --desktop
+```
+
+| Script | Comprueba |
+| --- | --- |
+| `verify_template.gd` | Plantilla VR, tablero, LOTO, variador y F002 |
+| `verify_phase2.gd` | SEED, tomas, cargas, borne 10 A y escenarios |
+| `verify_phase3.gd` | Que nada atraviese la puerta, que los controles se puedan apuntar y que el jugador no salga de la sala |
+| `verify_phase4.gd` | Teclado y ratón simulados, tarjeta contextual, clavijas y lanzamiento |
+| `verify_phase5.gd` | Menú, los diez escenarios de principio a fin, condiciones de fallo y reporte |
+
+## Estado de las pruebas y límites
+
+**Comprobado de forma automática** con Godot 4.7.1 sin visor, en Linux: las cinco verificaciones anteriores y la generación del `.exe`, cuyo contenido arrancó con el motor de Linux.
+
+**Pendiente de documentar o probar:**
+
+- Registro de las pruebas manuales en PC con Godot 4.7.2.
+- Ejecución del `.exe` en Windows.
+- Meta Quest 3S: interacción, confort, háptica y rendimiento. Completar [docs/quest_validation.md](docs/quest_validation.md).
+- Exportación Android (APK).
+- Prueba con usuarios externos.
+
+**Limitaciones conocidas:**
+
+- En visor, las puntas van fijas al multímetro y no se mueven por separado, por lo que medir no está adaptado; tampoco hay controles para cambiar de borne o de referencia.
+- Una fase abierta medida contra otra fase marca 0 V (simplificación).
+- El compartimento de control usa pulsadores en lugar de palancas y el fusible F1 no se extrae físicamente.
+- Si sobrescribes las escenas con `tools/vr.ps1 -Mode Rebuild` se pierden cambios de diseño; no lo uses sobre este proyecto sin respaldo.

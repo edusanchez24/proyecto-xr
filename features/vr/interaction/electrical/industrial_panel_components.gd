@@ -75,8 +75,8 @@ func _ready() -> void:
 	_build_motor_conductor()
 	_build_encoder()
 	electrical.state_changed.connect(_refresh_panel)
-	vfd.frequency_changed.connect(_refresh_panel)
-	vfd.running_changed.connect(_refresh_panel)
+	vfd.frequency_changed.connect(_refresh_panel.unbind(1))
+	vfd.running_changed.connect(_refresh_panel.unbind(1))
 	_refresh_panel()
 
 func _process(delta: float) -> void:
@@ -347,7 +347,7 @@ func _add_test_point(
 	label.pixel_size = 0.0012
 	label.outline_size = 2
 	point.add_child(label)
-	get_parent().add_child(point)
+	get_parent().add_child.call_deferred(point)
 	electrical.register_external_test_point(point)
 
 func _build_motor_conductor() -> void:
@@ -372,7 +372,7 @@ func _build_motor_conductor() -> void:
 	sensor_shape.size = Vector3(0.3, 0.18, 0.18)
 	sensor.shape = sensor_shape
 	_motor_conductor.add_child(sensor)
-	get_parent().add_child(_motor_conductor)
+	get_parent().add_child.call_deferred(_motor_conductor)
 
 func _build_auxiliary_hardware() -> void:
 	_add_box(get_parent(), "PowerSupply24V", Vector3(1.52, -0.72, 0.18), Vector3(0.2, 0.22, 0.14), Color(0.1, 0.17, 0.22), 0.48, 0.5)
@@ -387,7 +387,7 @@ func _build_auxiliary_hardware() -> void:
 	var supply_led_material := _material(Color(0.12, 0.9, 0.3), 0.0, 0.38)
 	supply_led_material.emission_enabled = true
 	_supply_status.material_override = supply_led_material
-	get_parent().add_child(_supply_status)
+	get_parent().add_child.call_deferred(_supply_status)
 
 	_add_box(get_parent(), "EthernetSwitchHousing", Vector3(3.0, -0.45, 0.18), Vector3(0.32, 0.27, 0.13), Color(0.075, 0.11, 0.14), 0.38, 0.48)
 	_add_label("EthernetSwitchLabel", Vector3(3.0, -0.24, 0.27), "SW1 · ETHERNET", 10)
@@ -399,7 +399,7 @@ func _build_auxiliary_hardware() -> void:
 		port_mesh.size = Vector3(0.06, 0.08, 0.025)
 		port.mesh = port_mesh
 		port.material_override = _material(Color(0.015, 0.025, 0.03), 0.16, 0.52)
-		get_parent().add_child(port)
+		get_parent().add_child.call_deferred(port)
 
 func _build_encoder() -> void:
 	_add_box(get_parent(), "EncoderMount", Vector3(3.72, -0.62, 0.65), Vector3(0.16, 0.16, 0.18), Color(0.18, 0.22, 0.24), 0.6, 0.4)
@@ -415,7 +415,7 @@ func _build_encoder() -> void:
 	var led_material := _material(Color(0.18, 0.2, 0.2), 0.0, 0.4)
 	led_material.emission_enabled = true
 	_encoder_status.material_override = led_material
-	get_parent().add_child(_encoder_status)
+	get_parent().add_child.call_deferred(_encoder_status)
 
 func _on_component_activated(action: StringName) -> void:
 	match action:
@@ -497,22 +497,33 @@ func _refresh_panel() -> void:
 	if _mode_index < 0:
 		_mode_index = 0
 	var mode_text := str(electrical.control_mode).to_upper()
-	var phase_l2_voltage := 0.0 if electrical.phase_l2_open else 220.0
+	var l1 := float(electrical.get_scenario_var(&"v_l1", 220.0))
+	var l2 := 0.0 if electrical.phase_l2_open else float(electrical.get_scenario_var(&"v_l2", 220.0))
+	var l3 := float(electrical.get_scenario_var(&"v_l3", 220.0))
 	var current_a := 0.0
 	if vfd.output_frequency_hz > 0.0 and electrical.is_main_power_on:
-		current_a = 0.8 + 4.2 * vfd.output_frequency_hz / vfd.maximum_frequency_hz
+		current_a = (0.8 + 4.2 * vfd.output_frequency_hz / vfd.maximum_frequency_hz) * float(electrical.get_scenario_var(&"motor_tolerance", 1.0))
 	if operator_display != null:
 		operator_display.text = (
 			"ANALIZADOR / HMI\n"
-			+ "L1-N 220 V · L2-N %.0f V · L3-N 220 V\n" % phase_l2_voltage
-			+ "L1-L2 380 V · L2-L3 %.0f V · L1-L3 380 V\n" % (380.0 if not electrical.phase_l2_open else 220.0)
-			+ "RED 50 Hz · VFD %.1f Hz · I≈%.1f A · cosφ≈0.82\n" % [vfd.output_frequency_hz, current_a]
+			+ "L1-N %.0f V · L2-N %.0f V · L3-N %.0f V\n" % [l1, l2, l3]
+			+ "L1-L2 %.0f V · L2-L3 %.0f V · L1-L3 %.0f V\n" % [
+				ScenarioGenerator.line_voltage(l1, l2),
+				ScenarioGenerator.line_voltage(l2, l3),
+				ScenarioGenerator.line_voltage(l1, l3)
+			]
+			+ "RED %.2f Hz · VFD %.1f Hz · I≈%.1f A · cosφ≈0.82\n" % [
+				float(electrical.get_scenario_var(&"grid_frequency_hz", 50.0)), vfd.output_frequency_hz, current_a
+			]
 			+ "PLC %s · AO %.1f V · HMI %s" % [
 				mode_text,
 				vfd.frequency_hz / vfd.maximum_frequency_hz * 10.0,
 				"ALARMA" if not electrical.last_hazard.is_empty() else "OK"
 			]
 		)
+	var exam := _is_exam()
+	if exam and operator_display != null:
+		operator_display.text = "ANALIZADOR / HMI\nBLOQUEADO EN EXAMEN\nMida con sus instrumentos."
 	if safety_state_label != null:
 		safety_state_label.text = (
 			"SR1 · CANALES ABIERTOS"
@@ -541,9 +552,15 @@ func _refresh_panel() -> void:
 	_set_module_status(&"safety_reset", electrical.safety_relay_reset and not electrical.emergency_stop_active)
 	_set_module_status(&"km2_direction", true)
 	_set_module_status(&"hmi_ack", electrical.last_hazard.is_empty())
+	if exam:
+		# Los estados de diagnóstico se ocultan; los mandos siguen operativos.
+		for action: StringName in [&"f1", &"f2", &"phase_monitor", &"thermal_test"]:
+			(_module_labels[action] as Label3D).text = MODULE_LABELS[BUTTON_ACTIONS.find(action)]
+			_set_module_status(action, true)
+			_buttons[action].set_active(true)
 	if _motor_conductor != null:
 		_motor_conductor.set_meta(&"active_current_a", current_a)
-		_motor_conductor.set_meta(&"active_voltage", 0.0 if not electrical.is_main_power_on else 220.0)
+		_motor_conductor.set_meta(&"active_voltage", 0.0 if not electrical.is_main_power_on else l1)
 	if _encoder_status != null:
 		var encoder_material := _encoder_status.material_override as StandardMaterial3D
 		var encoder_active := vfd.output_frequency_hz > 0.0 and fmod(Time.get_ticks_msec() / 1000.0, 0.2) < 0.1
@@ -554,6 +571,10 @@ func _refresh_panel() -> void:
 		var supply_ok := electrical.get_control_source_voltage() > 0.0
 		supply_material.albedo_color = Color(0.15, 1.0, 0.32) if supply_ok else Color(0.12, 0.18, 0.14)
 		supply_material.emission = Color(0.08, 0.5, 0.12) if supply_ok else Color.BLACK
+
+func _is_exam() -> bool:
+	var workshop := get_parent().get_node_or_null("WorkshopEnhancements") as WorkshopEnhancements
+	return workshop != null and workshop.is_exam_hidden()
 
 func _set_module_status(action: StringName, ready: bool) -> void:
 	if not _module_status.has(action):
@@ -602,7 +623,11 @@ func _add_box(
 	mesh.size = size
 	visual.mesh = mesh
 	visual.material_override = _material(color, metallic, roughness)
-	parent.add_child(visual)
+	if parent == get_parent():
+		# El padre aún está montando sus hijos durante _ready().
+		parent.add_child.call_deferred(visual)
+	else:
+		parent.add_child(visual)
 	return visual
 
 func _add_label(node_name: String, label_position: Vector3, text: String, size: int) -> Label3D:
