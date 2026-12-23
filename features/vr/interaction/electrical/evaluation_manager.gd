@@ -2,6 +2,7 @@ class_name EvaluationManager
 extends Node
 
 signal completed
+signal penalized(points: int, reason: String)
 
 @export var system_controller: ElectricalSystemController
 @export var multimeter: Multimeter
@@ -14,6 +15,8 @@ var cabinet_opened_for_procedure: bool = false
 var _verified_phases: Dictionary[StringName, bool] = {}
 ## Cada medición real del usuario, para validar objetivos y armar el reporte final.
 var measurement_log: Array[Dictionary] = []
+var safety_score: int = 100
+var infractions: Array[String] = []
 
 func _ready() -> void:
 	if system_controller != null:
@@ -88,7 +91,14 @@ func _on_loto_applied(success: bool) -> void:
 		current_step = Step.PROVE_METER_AFTER
 		_update_ui()
 
+## Descuenta puntaje de seguridad y deja registro de la causa.
+func penalize(points: int, reason: String) -> void:
+	safety_score = maxi(0, safety_score - points)
+	infractions.append(reason)
+	penalized.emit(points, reason)
+
 func _on_hazard(reason: String) -> void:
+	penalize(10, reason)
 	if status_label != null:
 		status_label.text = "ERROR CRÍTICO: " + reason + "\nCorrija la condición y continúe."
 
@@ -123,6 +133,8 @@ func reset_evaluation() -> void:
 	cabinet_opened_for_procedure = false
 	_verified_phases.clear()
 	measurement_log.clear()
+	safety_score = 100
+	infractions.clear()
 	if cabinet_door != null:
 		cabinet_door.set_open(false)
 	_update_ui()

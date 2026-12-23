@@ -94,7 +94,11 @@ func _build() -> void:
 	_place_table_and_tools()
 	_place_tablet()
 	_apply_finishes()
-	(station.get_node("SocketBench") as Node3D).position = at(SOCKET_WALL_X, 0.0, BACK_Z + 0.04)
+	var bench := station.get_node("SocketBench") as SocketBench
+	bench.position = at(SOCKET_WALL_X, 0.0, BACK_Z + 0.04)
+	bench.reset_to_scenario()
+	var electrical := station.get_node("ElectricalController") as ElectricalSystemController
+	electrical.set_arc_origin((station.get_node("MCCB") as Node3D).global_position + Vector3(0.0, 0.1, 0.1))
 	built = true
 	_follow_door()
 

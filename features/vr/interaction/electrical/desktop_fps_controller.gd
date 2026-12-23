@@ -12,7 +12,11 @@ const STAND_EYE_HEIGHT: float = 1.65
 const CROUCH_EYE_HEIGHT: float = 0.95
 const CROUCH_TRANSITION_SPEED: float = 3.0
 const CROUCH_SPEED: float = 1.8
-const INTERACTION_HINTS: String = "WASD mover · Shift correr · C/Ctrl agacharse · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · B: borne · R: reubicar · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
+const THROW_CHARGE_SECONDS: float = 1.0
+const MIN_THROW_SPEED: float = 2.0
+const MAX_THROW_SPEED: float = 8.0
+const INSPECT_DISTANCE: float = 0.3
+const SNAP_DISTANCE: float = 0.3
 
 @export var enabled: bool = true
 
@@ -36,8 +40,18 @@ var _pending_primary: bool = false
 var _pending_grab: bool = false
 var _pending_mode: bool = false
 var _pending_measurement: bool = false
-var _target_label: Label
-var _crosshair: Label
+var _pending_place: bool = false
+var hud: InteractionHud
+var context: Dictionary = {}
+var _inspecting: bool = false
+var _inspect_locked: bool = false
+var _charging: bool = false
+var _charge: float = 0.0
+var _shake_time: float = 0.0
+var _ghost: MeshInstance3D
+var _highlighted: Node3D
+var _highlight_meshes: Array[MeshInstance3D] = []
+var _highlight_material: StandardMaterial3D
 var _legacy_player: VRPlayer
 var _legacy_player_visible: bool
 var _legacy_player_physics: bool
@@ -131,9 +145,14 @@ func _physics_process(delta: float) -> void:
 	aim_ray.force_raycast_update()
 	aim_shape_cast.force_shapecast_update()
 	_update_target_label()
+	_update_ghost()
+	_update_effects(delta)
 	if _pending_primary:
 		_interact()
 		_pending_primary = false
+	if _pending_place:
+		_place_held_item()
+		_pending_place = false
 	if _pending_grab:
 		_grab_or_drop_aimed_item()
 		_pending_grab = false
@@ -148,55 +167,169 @@ func _input(event: InputEvent) -> void:
 	if not _desktop_active:
 		return
 	if event is InputEventKey:
-		var key_event := event as InputEventKey
-		if not key_event.pressed or key_event.echo:
-			return
-		match key_event.physical_keycode:
-			KEY_ESCAPE:
-				Input.set_mouse_mode(
-					Input.MOUSE_MODE_VISIBLE
-					if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
-					else Input.MOUSE_MODE_CAPTURED
-				)
-				get_viewport().set_input_as_handled()
-			KEY_E:
-				_pending_mode = true
-				get_viewport().set_input_as_handled()
-			KEY_SPACE:
-				_pending_grab = true
-				get_viewport().set_input_as_handled()
-			KEY_F:
-				_pending_measurement = true
-				get_viewport().set_input_as_handled()
-			KEY_R:
-				_return_to_spawn()
-				get_viewport().set_input_as_handled()
-			KEY_B:
-				if _held_item is Multimeter:
-					(_held_item as Multimeter).toggle_jack()
-				get_viewport().set_input_as_handled()
-			KEY_T:
-				_cycle_measurement_reference()
-				get_viewport().set_input_as_handled()
+		_handle_key(event as InputEventKey)
 	elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
 		_yaw -= motion.relative.x * MOUSE_SENSITIVITY
 		_pitch = clampf(_pitch - motion.relative.y * MOUSE_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
 		rotation.y = _yaw
 		fps_camera.rotation.x = _pitch
-	elif event is InputEventMouseButton and event.pressed:
-		var mouse_event := event as InputEventMouseButton
-		if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
-			if mouse_event.button_index == MOUSE_BUTTON_LEFT:
-				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-				get_viewport().set_input_as_handled()
-			return
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT:
-			_pending_primary = true
-			get_viewport().set_input_as_handled()
-		elif mouse_event.button_index == MOUSE_BUTTON_RIGHT:
+	elif event is InputEventMouseButton:
+		_handle_mouse(event as InputEventMouseButton)
+
+func _handle_key(event: InputEventKey) -> void:
+	if event.echo:
+		return
+	var key := event.physical_keycode
+	if not event.pressed:
+		if key == KEY_Q or (key == KEY_G and _charging):
+			_release_throw()
+		elif key == KEY_Z:
+			_inspecting = false
+		return
+	match key:
+		KEY_ESCAPE:
+			_charging = false
+			hud.charge_bar.visible = false
+			Input.set_mouse_mode(
+				Input.MOUSE_MODE_VISIBLE
+				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
+				else Input.MOUSE_MODE_CAPTURED
+			)
+		KEY_E:
+			_pending_mode = true
+		KEY_SPACE:
+			_pending_grab = true
+		KEY_G:
+			if event.shift_pressed:
+				_start_throw()
+			elif _held_item != null:
+				_pending_place = true
+		KEY_Q:
+			_start_throw()
+		KEY_F:
 			_pending_measurement = true
+		KEY_Z:
+			_inspecting = _held_item != null
+		KEY_TAB:
+			_inspect_locked = _held_item != null and not _inspect_locked
+		KEY_H:
+			hud.toggle_help()
+		KEY_R:
+			_return_to_spawn()
+		KEY_B:
+			if _held_item is Multimeter:
+				(_held_item as Multimeter).toggle_jack()
+		KEY_T:
+			_cycle_measurement_reference()
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+func _handle_mouse(event: InputEventMouseButton) -> void:
+	if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			get_viewport().set_input_as_handled()
+		return
+	if event.button_index == MOUSE_BUTTON_MIDDLE:
+		if event.pressed:
+			_start_throw()
+		else:
+			_release_throw()
+	elif not event.pressed:
+		return
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		_pending_primary = true
+	elif event.button_index == MOUSE_BUTTON_RIGHT:
+		_pending_measurement = true
+	elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and _held_item is Multimeter:
+		(_held_item as Multimeter).toggle_jack()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func _start_throw() -> void:
+	if _held_item != null:
+		_charging = true
+		_charge = 0.0
+
+func _release_throw() -> void:
+	if not _charging or _held_item == null:
+		return
+	var speed := lerpf(MIN_THROW_SPEED, MAX_THROW_SPEED, _charge)
+	_inspecting = false
+	_release_held_item(-fps_camera.global_transform.basis.z * speed)
+
+## Dónde quedaría el objeto si se suelta ahora: {} si no hay superficie válida.
+func placement_for_held() -> Dictionary:
+	if _held_item == null or not aim_ray.is_colliding():
+		return {}
+	var point := aim_ray.get_collision_point()
+	var spawn := _held_item.get_spawn()
+	var size := _held_size()
+	if point.distance_to(spawn.origin) < SNAP_DISTANCE:
+		return {&"transform": spawn, &"size": size, &"snap": true}
+	if aim_ray.get_collision_normal().y < 0.7:
+		return {}
+	var flat := spawn.basis.orthonormalized()
+	var height := (absf(flat.x.y) * size.x + absf(flat.y.y) * size.y + absf(flat.z.y) * size.z) * 0.5
+	return {&"transform": Transform3D(flat, point + Vector3(0.0, height + 0.005, 0.0)), &"size": size, &"snap": false}
+
+func _held_size() -> Vector3:
+	for child: Node in _held_item.get_children():
+		var collision := child as CollisionShape3D
+		if collision != null and collision.shape is BoxShape3D:
+			return (collision.shape as BoxShape3D).size * collision.scale
+	return Vector3(0.15, 0.15, 0.15)
+
+## G: deposita con suavidad en lo apuntado; sin superficie, lo deja caer delante.
+func _place_held_item() -> void:
+	if _held_item == null:
+		return
+	if _held_item.item_id == &"loto_lock":
+		var lock := _held_item
+		_snap_held_loto_lock()
+		if _held_item != lock:
+			return
+	var placement := placement_for_held()
+	if placement.is_empty():
+		placement = _floor_placement()
+	var item := _held_item
+	_release_held_item()
+	if not placement.is_empty():
+		item.global_transform = placement[&"transform"]
+		item.linear_velocity = Vector3.ZERO
+
+## Sin superficie apuntada, deja el objeto en el piso un paso adelante.
+func _floor_placement() -> Dictionary:
+	var ahead := -global_transform.basis.z
+	var from := global_position + Vector3(0.0, 1.0, 0.0) + ahead * 0.5
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3(0.0, -2.0, 0.0), 1, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return {}
+	var flat := _held_item.get_spawn().basis.orthonormalized()
+	var size := _held_size()
+	var height := (absf(flat.x.y) * size.x + absf(flat.y.y) * size.y + absf(flat.z.y) * size.z) * 0.5
+	return {&"transform": Transform3D(flat, (hit.position as Vector3) + Vector3(0.0, height + 0.005, 0.0)), &"size": size, &"snap": false}
+
+func _update_ghost() -> void:
+	var placement := placement_for_held()
+	_ghost.visible = not placement.is_empty() and not _inspecting and not _inspect_locked
+	if _ghost.visible:
+		(_ghost.mesh as BoxMesh).size = placement[&"size"]
+		_ghost.global_transform = placement[&"transform"]
+
+func _update_effects(delta: float) -> void:
+	if _charging:
+		_charge = minf(1.0, _charge + delta / THROW_CHARGE_SECONDS)
+		hud.charge_bar.visible = true
+		hud.charge_bar.value = _charge
+	_shake_time = maxf(0.0, _shake_time - delta)
+	var strength := 0.035 * _shake_time / 0.45
+	fps_camera.h_offset = randf_range(-strength, strength)
+	fps_camera.v_offset = randf_range(-strength, strength)
 
 ## Vuelve frente al tablero si el jugador queda mal ubicado.
 func _return_to_spawn() -> void:
@@ -259,7 +392,7 @@ func _cache_ground_point() -> void:
 				_control_0v_point = point
 		if point.is_in_group(&"meter_proving_return"):
 			_proof_return_point = point
-	for reference_name: StringName in [&"EarthTestPoint", &"NeutralTestPoint", &"GroundPoint", &"PhaseL2TestPoint", &"PhaseL3TestPoint"]:
+	for reference_name: StringName in [&"EarthTestPoint", &"NeutralTestPoint", &"VoltageSource", &"PhaseL2TestPoint", &"PhaseL3TestPoint", &"Control0VTestPoint"]:
 		var reference := get_parent().get_node_or_null(str(reference_name)) as Area3D
 		if reference != null and not _measurement_references.has(reference):
 			_measurement_references.append(reference)
@@ -267,63 +400,97 @@ func _cache_ground_point() -> void:
 		_ground_point = _measurement_references[0]
 
 func _create_hud() -> void:
-	var canvas := CanvasLayer.new()
-	add_child(canvas)
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(root)
+	hud = InteractionHud.new()
+	hud.name = "Hud"
+	add_child(hud)
+	var station := get_parent()
+	var electrical := station.get_node("ElectricalController") as ElectricalSystemController
+	electrical.safety_event.connect(_on_safety_event)
+	(station.get_node("Multimeter") as Multimeter).meter_proof_validated.connect(_on_meter_proof)
+	(station.get_node("EvaluationManager") as EvaluationManager).penalized.connect(
+		func(points: int, reason: String) -> void: hud.show_toast("-%d seguridad · %s" % [points, reason])
+	)
+	_ghost = MeshInstance3D.new()
+	_ghost.name = "PlacementGhost"
+	_ghost.mesh = BoxMesh.new()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(1.0, 0.85, 0.2, 0.3)
+	_ghost.material_override = material
+	_ghost.top_level = true
+	_ghost.visible = false
+	add_child(_ghost)
+	_highlight_material = StandardMaterial3D.new()
+	_highlight_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_highlight_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_highlight_material.albedo_color = Color(0.3, 1.0, 0.8, 0.22)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center)
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	crosshair.add_theme_font_size_override("font_size", 20)
-	crosshair.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.9))
-	center.add_child(crosshair)
-	_crosshair = crosshair
+func _on_safety_event(reason: String, _corrective_action: String) -> void:
+	var exam := _is_exam()
+	hud.show_toast("PELIGRO: " + reason if not exam else "PELIGRO: maniobra insegura. Revise la tablet.")
+	if reason.begins_with("CORTOCIRCUITO") or reason.begins_with("Sobrecarga"):
+		_shake_time = 0.45
 
-	_target_label = Label.new()
-	_target_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_target_label.offset_top = -110.0
-	_target_label.offset_bottom = -82.0
-	_target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_target_label.add_theme_font_size_override("font_size", 18)
-	_target_label.add_theme_color_override("font_color", Color.WHITE)
-	root.add_child(_target_label)
+func _on_meter_proof(reading: float, valid: bool) -> void:
+	if valid:
+		hud.show_toast("Live-Dead-Live: instrumento verificado en %.0f V" % reading, false)
 
-	var instructions := Label.new()
-	instructions.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	instructions.offset_top = -80.0
-	instructions.offset_bottom = -8.0
-	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	instructions.text = INTERACTION_HINTS
-	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	instructions.add_theme_font_size_override("font_size", 12)
-	instructions.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0, 0.95))
-	root.add_child(instructions)
+func _is_exam() -> bool:
+	var workshop := get_parent().get_node_or_null("WorkshopEnhancements") as WorkshopEnhancements
+	return workshop != null and workshop.is_exam_hidden()
 
 func _update_target_label() -> void:
+	var station := get_parent()
 	var target := _get_aim_target()
-	var prompt := _get_target_prompt(target) if target != null else ""
+	var reference_name := _measurement_reference_name(_measurement_reference())
+	context = InteractionContext.describe(target, _held_item, station, _is_exam(), reference_name)
+	# Al inspeccionar, nada tapa la pantalla del instrumento.
+	hud.show_context(context if not (_inspecting or _inspect_locked) else {&"title": "", &"actions": PackedStringArray(), &"tone": InteractionContext.TOOL})
+	_set_highlight(target)
+	var workshop := station.get_node("WorkshopEnhancements") as WorkshopEnhancements
+	var evaluation := station.get_node("EvaluationManager") as EvaluationManager
+	var electrical := station.get_node("ElectricalController") as ElectricalSystemController
+	var seconds := int(workshop.elapsed_seconds)
+	hud.objective.text = "%s\nSEED %d · Seguridad %d · %02d:%02d" % [
+		workshop.current_objective(), electrical.seed_value, evaluation.safety_score, int(seconds / 60.0), seconds % 60
+	]
+	hud.instrument.text = _instrument_summary(reference_name)
+
+func _instrument_summary(reference_name: String) -> String:
 	if _held_item is Multimeter:
-		var reference := _measurement_reference()
-		var reference_name := _measurement_reference_name(reference)
-		var jack := (_held_item as Multimeter).active_jack
-		var meter_hint := "[Espacio] Soltar · [E] Modo · [B] Borne: %s · [T] Referencia: %s · [F / Clic Der] Medir" % [
-			"10 A ⚠" if jack == "10A" else "VΩmA", reference_name
+		var meter := _held_item as Multimeter
+		return "Multímetro · Modo: %s · Borne: %s · Ref negra: %s\n[E] dial · [B] borne · [T] ref · [Z] inspeccionar · [Q] lanzar · [G] soltar" % [
+			meter._mode_name(), "10 A ⚠" if meter.active_jack == "10A" else "VΩmA", reference_name
 		]
-		prompt = meter_hint if prompt.is_empty() else prompt + "\n" + meter_hint
-	elif _held_item != null and _held_item.item_id == &"loto_lock":
-		var loto_hint := "[Espacio] Soltar · [E] Acoplar candado en SnapZone del MCCB"
-		prompt = loto_hint if prompt.is_empty() else prompt + "\n" + loto_hint
-	elif _held_item is ClampMeter:
-		var clamp_hint := "[Espacio] Soltar · [E] Abrir/cerrar mordaza · [F / Clic Der] Medir conductor apuntado"
-		prompt = clamp_hint if prompt.is_empty() else prompt + "\n" + clamp_hint
-	_target_label.text = prompt
-	_crosshair.modulate = Color(0.25, 1.0, 0.65) if target != null else Color.WHITE
+	if _held_item is ClampMeter:
+		return "Pinza · Mordaza %s\n[E] mordaza · [Z] inspeccionar · [Q] lanzar · [G] soltar" % (
+			"cerrada" if (_held_item as ClampMeter).jaws_closed else "abierta"
+		)
+	if _held_item is PlugLoad:
+		return "%s\n[F] enchufar · [Q] lanzar · [G] soltar" % _held_item.display_name
+	if _held_item != null:
+		return "%s\n[Q] lanzar · [G] soltar" % _held_item.display_name
+	return ""
+
+## Resalta el objeto enfocado sin tocar sus materiales.
+func _set_highlight(target: Node) -> void:
+	var node := target as Node3D
+	if node == _held_item:
+		node = null
+	if node == _highlighted:
+		return
+	for mesh: MeshInstance3D in _highlight_meshes:
+		if is_instance_valid(mesh):
+			mesh.material_overlay = null
+	_highlight_meshes.clear()
+	_highlighted = node
+	if node == null:
+		return
+	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		mesh.material_overlay = _highlight_material
+		_highlight_meshes.append(mesh)
 
 func _get_aim_target() -> Node:
 	if aim_ray.is_colliding():
@@ -437,7 +604,8 @@ func _drop_held_item() -> void:
 func _begin_desktop_hold(item: VRGrabbable) -> void:
 	_held_collision_layer = item.collision_layer
 	_held_collision_mask = item.collision_mask
-	_held_was_frozen = item.freeze
+	# Al soltar siempre vuelve la física: un candado o clavija retirados no deben flotar.
+	_held_was_frozen = false
 	if not item.begin_grab(hold_anchor):
 		return
 	_held_item = item
@@ -460,18 +628,30 @@ func _update_held_item_transform() -> void:
 		_held_item = null
 		_restore_desktop_item_physics(released_item)
 		return
+	if _inspecting or _inspect_locked:
+		# El instrumento se acerca al centro, de frente, para leer la pantalla.
+		_held_item.global_transform = fps_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -INSPECT_DISTANCE))
+		return
 	_held_item.global_transform = hold_anchor.global_transform * _held_local_transform
 
-func _release_held_item() -> void:
+func _release_held_item(velocity_on_release: Vector3 = Vector3.ZERO) -> void:
 	var item := _held_item
 	_held_item = null
 	if item is Multimeter:
 		(item as Multimeter).clear_desktop_probe_targets()
 	elif item is ClampMeter:
 		(item as ClampMeter).set_jaws_closed(false)
-	if item.held_by == hold_anchor:
-		item.end_grab(Vector3.ZERO)
+	_inspect_locked = false
+	_charging = false
+	_charge = 0.0
+	# Con la primera persona desactivada no hay HUD ni fantasma.
+	if hud != null:
+		_ghost.visible = false
+		hud.charge_bar.visible = false
+	# La física se restaura antes de soltar para que el impulso no se pierda.
 	_restore_desktop_item_physics(item)
+	if item.held_by == hold_anchor:
+		item.end_grab(velocity_on_release)
 
 func _restore_desktop_item_physics(item: VRGrabbable) -> void:
 	item.collision_layer = _held_collision_layer
@@ -486,6 +666,10 @@ func _change_held_item_mode() -> void:
 		(_held_item as ClampMeter).set_jaws_closed(not (_held_item as ClampMeter).jaws_closed)
 	elif _held_item != null and _held_item.item_id == &"loto_lock":
 		_snap_held_loto_lock()
+	else:
+		var target := _get_aim_target()
+		if target != null and (target.name == &"EmergencyStop" or target.name == &"EmergencyRelease"):
+			(get_parent().get_node("EmergencyRelease") as VRButton).use(self)
 
 func _snap_held_loto_lock() -> void:
 	if loto_receiver == null:
@@ -503,6 +687,19 @@ func _snap_held_loto_lock() -> void:
 	_release_held_item()
 
 func _measure_with_held_multimeter() -> void:
+	var bench := get_parent().get_node("SocketBench") as SocketBench
+	var aimed := _get_aim_target()
+	var socket_id: StringName = aimed.get_meta(&"socket_id", &"") if aimed != null else &""
+	if _held_item is PlugLoad:
+		if not socket_id.is_empty():
+			var device := _held_item as PlugLoad
+			_release_held_item()
+			bench.plug(device, socket_id)
+		return
+	if _held_item == null:
+		if not socket_id.is_empty() and bench.get_device(socket_id) != null:
+			bench.unplug(bench.get_device(socket_id), true)
+		return
 	if _held_item is ClampMeter:
 		(_held_item as ClampMeter).set_measurement_target(_get_aim_target())
 		return
@@ -566,5 +763,7 @@ func _measurement_reference_name(reference: Area3D) -> String:
 		return "N (Neutro)"
 	var phase_id: StringName = reference.get_meta(&"phase_id", &"")
 	if not phase_id.is_empty():
-		return "Fase vecina %s" % phase_id
+		return str(phase_id)
+	if reference.is_in_group(&"control_24v_return"):
+		return "0 V DC"
 	return str(reference.name)

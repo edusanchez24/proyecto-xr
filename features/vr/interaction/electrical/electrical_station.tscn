@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/clamp_meter.tscn" id="13_clamp_meter"]
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/socket_bench.gd" id="16_socket_bench"]
 [ext_resource type="Script" path="res://features/vr/interaction/electrical/workshop_layout_builder.gd" id="17_layout"]
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/sound_feedback.gd" id="18_sound"]
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
 resource_local_to_scene = true
@@ -1004,6 +1005,9 @@ collide_with_areas = true
 
 [node name="HoldAnchor" type="Marker3D" parent="DesktopFPSPlayer/Camera3D" unique_id=294820843]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, -0.25, -0.65)
+
+[node name="SoundFeedback" type="Node" parent="."]
+script = ExtResource("18_sound")
 
 [node name="WorkshopLayout" type="Node3D" parent="."]
 script = ExtResource("17_layout")

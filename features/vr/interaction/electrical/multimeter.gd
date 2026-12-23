@@ -50,6 +50,9 @@ var _black_cable_material: StandardMaterial3D
 var _selector_tween: Tween
 var _last_measurement_signature: String = ""
 var _short_signature: String = ""
+## Con las puntas apoyadas desde el escritorio, mover el instrumento no las despega.
+var _probes_latched: bool = false
+const CABLE_REACH: float = 2.5
 ## Las puntas en reposo acompañan el tamaño del instrumento.
 var probe_rest_scale: float = 1.0
 var _log_signature: String = ""
@@ -74,6 +77,9 @@ func _ready() -> void:
 	_update_reading()
 
 func _physics_process(_delta: float) -> void:
+	# Alejarse más que el largo de los cables retira las puntas.
+	if _probes_latched and is_instance_valid(_red_source) and global_position.distance_to(_red_source.global_position) > CABLE_REACH:
+		clear_desktop_probe_targets()
 	if is_instance_valid(_red_source):
 		positive_voltage = float(_red_source.get_meta(&"active_voltage", 0.0))
 	if is_instance_valid(_black_ground_point):
@@ -83,18 +89,20 @@ func _physics_process(_delta: float) -> void:
 	_update_reading()
 
 func _on_red_probe_entered(area: Area3D) -> void:
-	if _is_test_point(area):
+	if not _probes_latched and _is_test_point(area):
 		_red_source = area
 		positive_voltage = float(area.get_meta(&"active_voltage", 0.0))
 		if positive_voltage > LIVE_VOLTAGE_THRESHOLD and not area.has_meta(&"sanctioned_live"):
 			live_phase_contact.emit(positive_voltage)
 
 func _on_red_probe_exited(area: Area3D) -> void:
-	if area == _red_source:
+	if area == _red_source and not _probes_latched:
 		_red_source = null
 		positive_voltage = 0.0
 
 func _on_black_probe_entered(area: Area3D) -> void:
+	if _probes_latched:
+		return
 	if (
 		area.is_in_group(&"ground_point")
 		or area.is_in_group(&"continuity_point")
@@ -104,7 +112,7 @@ func _on_black_probe_entered(area: Area3D) -> void:
 		negative_voltage = float(area.get_meta(&"active_voltage", 0.0))
 
 func _on_black_probe_exited(area: Area3D) -> void:
-	if area == _black_ground_point:
+	if area == _black_ground_point and not _probes_latched:
 		_black_ground_point = null
 		_last_measurement_signature = ""
 		negative_voltage = 0.0
@@ -187,6 +195,7 @@ func set_desktop_probe_targets(source: Area3D, ground: Area3D) -> void:
 	var newly_contacted_live_phase := source != null and source != _red_source
 	_red_source = source
 	_black_ground_point = ground if source != null else null
+	_probes_latched = true
 	positive_voltage = float(source.get_meta(&"active_voltage", 0.0)) if source != null else 0.0
 	negative_voltage = float(ground.get_meta(&"active_voltage", 0.0)) if source != null and ground != null else 0.0
 	if red_probe_tip != null and source != null:
@@ -198,6 +207,7 @@ func set_desktop_probe_targets(source: Area3D, ground: Area3D) -> void:
 	_update_reading()
 
 func clear_desktop_probe_targets() -> void:
+	_probes_latched = false
 	_red_source = null
 	_black_ground_point = null
 	positive_voltage = 0.0

@@ -1040,6 +1040,15 @@ func _setup_arc_feedback() -> void:
 	_arc_audio.volume_db = -10.0
 	add_child(_arc_audio)
 
+## Lugar donde saltan las chispas del próximo evento.
+func set_arc_origin(global_point: Vector3) -> void:
+	if _arc_light == null:
+		return
+	var local := to_local(global_point)
+	_arc_light.position = local
+	_arc_particles.position = local
+	_arc_audio.position = local
+
 func _play_arc_flash() -> void:
 	if _arc_light != null:
 		_arc_light.light_energy = 3.5

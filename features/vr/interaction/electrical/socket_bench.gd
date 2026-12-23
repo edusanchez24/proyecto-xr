@@ -8,6 +8,12 @@ signal changed
 const BUTTON_SCENE: PackedScene = preload("res://features/vr/interaction/vr_button.tscn")
 const LEVER_SCENE: PackedScene = preload("res://features/vr/interaction/vr_lever.tscn")
 const BREAKER_SCRIPT: Script = preload("res://features/vr/interaction/electrical/electrical_breaker.gd")
+const GRABBABLE_SCENE: PackedScene = preload("res://features/vr/interaction/vr_grabbable.tscn")
+const LOAD_SCRIPT: Script = preload("res://features/vr/interaction/electrical/plug_load.gd")
+## Distancia a la que soltar una carga la enchufa.
+const PLUG_REACH: float = 0.28
+## Repisa de cargas, relativa al muro de tomas.
+const SHELF_CENTER: Vector3 = Vector3(-0.88, 0.7, 1.75)
 
 const WALL_SIZE: Vector3 = Vector3(2.1, 1.9, 0.06)
 const POSITIONS: Dictionary[StringName, Vector3] = {
@@ -19,23 +25,18 @@ const POSITIONS: Dictionary[StringName, Vector3] = {
 }
 const Q4_POSITION: Vector3 = Vector3(-0.75, 1.55, 0.1)
 const REFERENCE_POSITION: Vector3 = Vector3(-0.2, 1.5, 0.06)
-const LOAD_ORDER: Array[StringName] = [&"none", &"lamp", &"heater"]
-const LOAD_NAMES: Dictionary[StringName, String] = {
-	&"none": "SIN CARGA",
-	&"lamp": "LÁMPARA",
-	&"heater": "CALEFACTOR"
-}
 
 @onready var electrical: ElectricalSystemController = get_parent().get_node("ElectricalController") as ElectricalSystemController
 @onready var multimeter: Multimeter = get_parent().get_node("Multimeter") as Multimeter
 
 var q4: ElectricalBreaker
 var regleta_on: bool = true
+var _resetting: bool = false
 var loads: Dictionary[StringName, StringName] = {}
 var _contacts: Dictionary[StringName, Dictionary] = {}
 var _conductors: Dictionary[StringName, Area3D] = {}
-var _load_buttons: Dictionary[StringName, VRButton] = {}
-var _lamp_lights: Dictionary[StringName, OmniLight3D] = {}
+var devices: Array[PlugLoad] = []
+var _cables: Dictionary[PlugLoad, MeshInstance3D] = {}
 var _reference_point: Area3D
 var _regleta_button: VRButton
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 	for socket_id: StringName in ScenarioGenerator.SOCKET_IDS:
 		_build_socket(socket_id)
 	_build_reference_source()
+	_build_loads()
 	electrical.scenario_applied.connect(reset_to_scenario)
 	electrical.state_changed.connect(refresh)
 	multimeter.short_circuit.connect(_on_short_circuit)
@@ -53,17 +55,148 @@ func _ready() -> void:
 ## Restaura cargas, Q4 y regleta según la partida actual.
 func reset_to_scenario() -> void:
 	var scenario_loads: Dictionary = electrical.get_scenario_var(&"loads", {})
+	_resetting = true
 	for socket_id: StringName in ScenarioGenerator.SOCKET_IDS:
-		loads[socket_id] = scenario_loads.get(socket_id, &"none")
+		loads[socket_id] = &"none"
+	for index: int in range(devices.size()):
+		var device := devices[index]
+		device.socket_id = &""
+		device.freeze = false
+		device.set_spawn(_shelf_transform(index))
+		_cables[device].visible = false
 	regleta_on = true
 	q4.set_state(ElectricalBreaker.State.ON)
-	_check_overload()
+	for socket_id: StringName in ScenarioGenerator.SOCKET_IDS:
+		var load_id: StringName = scenario_loads.get(socket_id, &"none")
+		if load_id != &"none":
+			set_load(socket_id, load_id)
+	_resetting = false
+	# Una sobrecarga que trae el escenario no es infracción del alumno.
+	_check_overload(true)
 	refresh()
 
+## Conecta una carga del tipo pedido (o ninguna), usando los equipos de la repisa.
 func set_load(socket_id: StringName, load_id: StringName) -> void:
+	var current := get_device(socket_id)
+	if current != null:
+		unplug(current, true)
+	for device: PlugLoad in devices:
+		if device.load_id == load_id and not device.is_plugged() and not is_instance_valid(device.held_by):
+			plug(device, socket_id)
+			return
 	loads[socket_id] = load_id
 	_check_overload()
 	refresh()
+
+func get_device(socket_id: StringName) -> PlugLoad:
+	for device: PlugLoad in devices:
+		if device.socket_id == socket_id:
+			return device
+	return null
+
+func plug(device: PlugLoad, socket_id: StringName) -> void:
+	var previous := get_device(socket_id)
+	if previous != null and previous != device:
+		unplug(previous, true)
+	device.socket_id = socket_id
+	loads[socket_id] = device.load_id
+	var anchor := get_node(String(socket_id)) as Node3D
+	var rest := anchor.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.2, 0.09))
+	device.freeze = true
+	device.linear_velocity = Vector3.ZERO
+	device.angular_velocity = Vector3.ZERO
+	device.global_transform = rest
+	var cable := _cables[device]
+	cable.visible = true
+	cable.global_transform = anchor.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.05))
+	_check_overload()
+	refresh()
+
+func unplug(device: PlugLoad, return_to_shelf: bool = false) -> void:
+	if not device.is_plugged():
+		return
+	loads[device.socket_id] = &"none"
+	device.socket_id = &""
+	device.freeze = false
+	device.set_powered(false)
+	_cables[device].visible = false
+	if return_to_shelf:
+		device.set_spawn(_shelf_transform(devices.find(device)))
+	refresh()
+
+func nearest_socket(point: Vector3) -> StringName:
+	for socket_id: StringName in ScenarioGenerator.SOCKET_IDS:
+		if (get_node(String(socket_id)) as Node3D).global_position.distance_to(point) <= PLUG_REACH:
+			return socket_id
+	return &""
+
+func _on_device_released(_velocity: Vector3, device: PlugLoad) -> void:
+	var socket_id := nearest_socket(device.global_position)
+	if not socket_id.is_empty() and get_device(socket_id) == null:
+		plug.call_deferred(device, socket_id)
+
+func _shelf_transform(index: int) -> Transform3D:
+	return global_transform * Transform3D(Basis.IDENTITY, SHELF_CENTER + Vector3(0.0, 0.11, -0.26 + 0.26 * float(index)))
+
+func _build_loads() -> void:
+	var shelf := StaticBody3D.new()
+	shelf.name = "LoadShelf"
+	shelf.position = SHELF_CENTER
+	shelf.collision_layer = 1
+	shelf.collision_mask = 0
+	_add_box(shelf, Vector3.ZERO, Vector3(0.34, 0.03, 0.82), Color(0.3, 0.32, 0.35))
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.34, 0.03, 0.82)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	shelf.add_child(collision)
+	_add_box(shelf, Vector3(0.0, -0.35, 0.0), Vector3(0.05, 0.68, 0.05), Color(0.2, 0.21, 0.23))
+	_add_label(shelf, Vector3(0.18, -0.06, 0.0), "CARGAS", 22)
+	(shelf.get_child(shelf.get_child_count() - 1) as Label3D).rotation.y = PI * 0.5
+	add_child(shelf)
+	var specs: Array = [
+		[&"lamp", "Lámpara de prueba", Vector3(0.1, 0.17, 0.1), Color(0.95, 0.9, 0.7)],
+		[&"heater", "Calefactor A", Vector3(0.18, 0.15, 0.12), Color(0.82, 0.3, 0.1)],
+		[&"heater", "Calefactor B", Vector3(0.18, 0.15, 0.12), Color(0.6, 0.18, 0.08)]
+	]
+	for spec: Array in specs:
+		_build_load(spec[0], spec[1], spec[2], spec[3])
+
+func _build_load(load_id: StringName, title: String, size: Vector3, color: Color) -> void:
+	var body := GRABBABLE_SCENE.instantiate() as Node
+	body.set_script(LOAD_SCRIPT)
+	var device := body as PlugLoad
+	device.name = title.replace(" ", "")
+	device.load_id = load_id
+	device.display_name = title
+	device.item_id = &"plug_load"
+	device.color = color
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	(device.get_node("Visual") as MeshInstance3D).mesh = mesh
+	var shape := BoxShape3D.new()
+	shape.size = size
+	(device.get_node("CollisionShape") as CollisionShape3D).shape = shape
+	var indicator := _add_box(device, Vector3(0.0, size.y * 0.25, size.z * 0.5 + 0.004), Vector3(0.03, 0.03, 0.008), Color(0.15, 0.15, 0.16))
+	(indicator.material_override as StandardMaterial3D).emission = Color(1.0, 0.45, 0.05)
+	device.indicator = indicator
+	if load_id == &"lamp":
+		var light := OmniLight3D.new()
+		light.position = Vector3(0.0, 0.05, 0.14)
+		light.light_color = Color(1.0, 0.85, 0.55)
+		light.light_energy = 0.9
+		light.omni_range = 1.2
+		light.shadow_enabled = false
+		light.visible = false
+		device.add_child(light)
+		device.light = light
+	add_child(device)
+	device.grabbed.connect(func(_anchor: Node3D) -> void: unplug(device))
+	device.released.connect(_on_device_released.bind(device))
+	devices.append(device)
+	var cable := _add_box(self, Vector3.ZERO, Vector3(0.012, 0.14, 0.012), Color(0.05, 0.05, 0.05))
+	cable.visible = false
+	_cables[device] = cable
 
 func set_regleta_on(on: bool) -> void:
 	regleta_on = on
@@ -138,18 +271,19 @@ func _refresh_socket(socket_id: StringName) -> void:
 		(contacts[&"N"] as Area3D).set_meta(&"active_voltage", voltage if reversed else 0.0)
 	var load_id: StringName = loads.get(socket_id, &"none")
 	_conductors[socket_id].set_meta(&"active_current_a", get_load_current(socket_id))
-	_load_buttons[socket_id].set_caption(LOAD_NAMES[load_id])
-	_load_buttons[socket_id].set_active(load_id != &"none")
-	_lamp_lights[socket_id].visible = load_id == &"lamp" and voltage > 0.0
+	var device := get_device(socket_id)
+	if device != null:
+		device.set_powered(voltage > 0.0)
 
-func _cycle_load(socket_id: StringName) -> void:
-	var index := (LOAD_ORDER.find(loads[socket_id]) + 1) % LOAD_ORDER.size()
-	set_load(socket_id, LOAD_ORDER[index])
-
-func _check_overload() -> void:
+func _check_overload(silent: bool = false) -> void:
+	if _resetting:
+		return
 	if q4.state == ElectricalBreaker.State.ON and get_total_current() > ScenarioGenerator.Q4_RATING_A:
 		var total := get_total_current()
 		q4.set_state(ElectricalBreaker.State.TRIP)
+		if silent:
+			return
+		electrical.set_arc_origin(q4.global_position)
 		electrical.trigger_hazard(
 			"Sobrecarga en enchufes: %.1f A superan los %.0f A de Q4." % [total, ScenarioGenerator.Q4_RATING_A],
 			"Desconecte una de las cargas y vuelva a rearmar Q4."
@@ -167,6 +301,7 @@ func _on_short_circuit(red: Area3D, _black: Area3D) -> void:
 		return
 	if red != _reference_point:
 		q4.set_state(ElectricalBreaker.State.TRIP)
+	electrical.set_arc_origin(red.global_position)
 	electrical.trigger_hazard(
 		"CORTOCIRCUITO: borne 10 A conectado en paralelo a una toma energizada.",
 		"Pase la punta roja al borne VΩmA antes de medir tensión y luego rearme Q4."
@@ -257,19 +392,6 @@ func _build_socket(socket_id: StringName) -> void:
 	conductor.set_meta(&"display_name", "Cable de carga %s" % socket_id)
 	_add_label(socket, Vector3(conductor_x, -0.07, 0.02), "CABLE", 12)
 	_conductors[socket_id] = conductor
-
-	var button := _add_button(socket, "Load", Vector3(0.0, -0.16, 0.0))
-	button.activated.connect(_cycle_load.bind(socket_id))
-	_load_buttons[socket_id] = button
-
-	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, -0.16, 0.25)
-	light.light_color = Color(1.0, 0.85, 0.55)
-	light.light_energy = 0.8
-	light.omni_range = 0.8
-	light.shadow_enabled = false
-	socket.add_child(light)
-	_lamp_lights[socket_id] = light
 
 	if socket_id == &"T-04":
 		_regleta_button = _add_button(socket, "Regleta", Vector3(0.0, -0.27, 0.0))

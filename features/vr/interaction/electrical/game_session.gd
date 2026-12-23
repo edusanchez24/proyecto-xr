@@ -5,7 +5,6 @@ extends Node
 
 @export var station_path: NodePath = ^"../ElectricalStation"
 
-var _label: Label
 var _input: LineEdit
 var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED
 
@@ -22,12 +21,8 @@ func _ready() -> void:
 
 func start(seed_value: int = 0, advanced: bool = false) -> void:
 	var value := seed_value if seed_value > 0 else ScenarioGenerator.random_seed_value()
-	var electrical := station.get_node("ElectricalController") as ElectricalSystemController
 	var workshop := station.get_node("WorkshopEnhancements") as WorkshopEnhancements
 	workshop.start_seeded_practice(value, advanced)
-	_label.text = "SEED %d%s\nN nueva · Shift+N avanzada · M ingresar" % [
-		electrical.seed_value, " · AVANZADA" if advanced else ""
-	]
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
@@ -46,14 +41,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _create_hud() -> void:
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
-	_label = Label.new()
-	_label.position = Vector2(16.0, 12.0)
-	_label.add_theme_font_size_override("font_size", 16)
-	_label.add_theme_constant_override("outline_size", 4)
-	canvas.add_child(_label)
 	_input = LineEdit.new()
 	_input.placeholder_text = "SEED (Enter para iniciar · vacío cancela)"
-	_input.position = Vector2(16.0, 64.0)
+	_input.position = Vector2(16.0, 108.0)
 	_input.custom_minimum_size = Vector2(340.0, 0.0)
 	_input.visible = false
 	_input.text_submitted.connect(_on_seed_submitted)

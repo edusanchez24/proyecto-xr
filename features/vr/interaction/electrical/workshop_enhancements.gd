@@ -563,11 +563,11 @@ func _update_tablet() -> void:
 	])
 	if electrical.emergency_stop_active:
 		lines.append("SEGURIDAD: emergencia enclavada; gire el aro para rearmar 24 V DC.")
-	if electrical.f1_open:
+	if electrical.f1_open and not _exam_hidden:
 		lines.append("DIAGNÓSTICO: compare F1 entrada/salida en continuidad (circuito aislado).")
-	if electrical.f2_open:
+	if electrical.f2_open and not _exam_hidden:
 		lines.append("DIAGNÓSTICO: F2 abierto; la unidad de prueba está aislada.")
-	if electrical.phase_l2_open:
+	if electrical.phase_l2_open and not _exam_hidden:
 		lines.append("DIAGNÓSTICO: compare tensiones entre fases y cada fase contra N.")
 	if meter.instrument_fault != Multimeter.InstrumentFault.NONE:
 		lines.append("INSTRUMENTO: punta roja abierta; la prueba Live-Dead-Live debe fallar.")
@@ -609,8 +609,17 @@ func _update_tablet() -> void:
 	lines.append("SIGUIENTE: " + _next_instruction())
 	_tablet_label.text = "\n".join(lines)
 
+func is_exam_hidden() -> bool:
+	return _exam_hidden
+
+## Objetivo breve para el HUD; en examen no delata la falla.
+func current_objective() -> String:
+	if _exam_hidden:
+		return "EXAMEN · Diagnostique, aísle y repare de forma segura."
+	return "OBJETIVO · " + _next_instruction()
+
 func _next_instruction() -> String:
-	var fault_instruction := str(FAULT_INSTRUCTIONS.get(electrical.active_fault_scenario, ""))
+	var fault_instruction := "" if _exam_hidden else str(FAULT_INSTRUCTIONS.get(electrical.active_fault_scenario, ""))
 	if not fault_instruction.is_empty():
 		return fault_instruction
 	if electrical.emergency_stop_active:
