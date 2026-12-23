@@ -1,12 +1,13 @@
 class_name Multimeter
 extends VRGrabbable
-const LIVE_VOLTAGE: float = 220.0
 
 signal reading_changed(reading: float, grounded: bool)
 signal live_phase_contact(voltage: float)
 signal voltage_measurement_validated(reading: float, correct_test_points: bool)
 signal meter_proof_validated(reading: float, valid: bool)
 signal phase_measurement_validated(phase_id: StringName, reading: float, correct_test_points: bool)
+signal short_circuit(red: Area3D, black: Area3D)
+signal measurement_taken(red: Area3D, black: Area3D, mode_name: String, value: String)
 
 enum Mode { OFF, AC_VOLTAGE, DC_VOLTAGE, CONTINUITY, DIODE_TEST }
 enum InstrumentFault { NONE, RED_LEAD_OPEN }
@@ -48,6 +49,8 @@ var _red_cable_material: StandardMaterial3D
 var _black_cable_material: StandardMaterial3D
 var _selector_tween: Tween
 var _last_measurement_signature: String = ""
+var _short_signature: String = ""
+var _log_signature: String = ""
 var _voltage_port_material: StandardMaterial3D
 var _current_port_material: StandardMaterial3D
 var _common_port_material: StandardMaterial3D
@@ -81,7 +84,7 @@ func _on_red_probe_entered(area: Area3D) -> void:
 	if _is_test_point(area):
 		_red_source = area
 		positive_voltage = float(area.get_meta(&"active_voltage", 0.0))
-		if positive_voltage > LIVE_VOLTAGE_THRESHOLD:
+		if positive_voltage > LIVE_VOLTAGE_THRESHOLD and not area.has_meta(&"sanctioned_live"):
 			live_phase_contact.emit(positive_voltage)
 
 func _on_red_probe_exited(area: Area3D) -> void:
@@ -137,6 +140,32 @@ func update_instrument_integrity() -> void:
 	_update_port_highlights()
 	_update_reading()
 
+func is_on_sanctioned_point() -> bool:
+	return is_instance_valid(_red_source) and _red_source.has_meta(&"sanctioned_live")
+
+func toggle_jack() -> void:
+	set_active_jack("VOhm" if active_jack == "10A" else "10A")
+
+## Borne 10 A entre dos puntos con diferencia de potencial = cortocircuito, en cualquier rango del dial.
+func _check_short_circuit() -> void:
+	if active_jack != "10A" or not is_instance_valid(_red_source) or not is_instance_valid(_black_ground_point):
+		_short_signature = ""
+		return
+	var difference := absf(positive_voltage - negative_voltage)
+	var red_line := _line_of(_red_source)
+	var black_line := _line_of(_black_ground_point)
+	if not red_line.is_empty() and not black_line.is_empty() and red_line != black_line:
+		difference = ScenarioGenerator.line_voltage(absf(positive_voltage), absf(negative_voltage))
+	if difference <= LIVE_VOLTAGE_THRESHOLD:
+		return
+	var signature := "%d:%d" % [_red_source.get_instance_id(), _black_ground_point.get_instance_id()]
+	if signature != _short_signature:
+		_short_signature = signature
+		short_circuit.emit(_red_source, _black_ground_point)
+
+func _line_of(point: Area3D) -> StringName:
+	return point.get_meta(&"phase_id", point.get_meta(&"line_id", &""))
+
 func set_active_jack(jack_name: String) -> void:
 	active_jack = "10A" if jack_name == "10A" else "VOhm"
 	_update_port_highlights()
@@ -162,7 +191,7 @@ func set_desktop_probe_targets(source: Area3D, ground: Area3D) -> void:
 		red_probe_tip.global_position = source.global_position
 	if black_probe_tip != null and ground != null:
 		black_probe_tip.global_position = ground.global_position
-	if newly_contacted_live_phase and positive_voltage > LIVE_VOLTAGE_THRESHOLD:
+	if newly_contacted_live_phase and positive_voltage > LIVE_VOLTAGE_THRESHOLD and not source.has_meta(&"sanctioned_live"):
 		live_phase_contact.emit(positive_voltage)
 	_update_reading()
 
@@ -178,6 +207,7 @@ func clear_desktop_probe_targets() -> void:
 	_update_reading()
 
 func _update_reading() -> void:
+	_check_short_circuit()
 	var contacts_valid := is_instance_valid(_red_source) and is_instance_valid(_black_ground_point)
 	var instrument_operational := instrument_fault == InstrumentFault.NONE
 	var false_zero_voltage := probe_red_damaged and contacts_valid
@@ -200,7 +230,7 @@ func _update_reading() -> void:
 			elif is_instance_valid(_red_source) and _red_source.is_in_group(&"control_24v"):
 				lcd_text = "SELECCIONE\nV DC"
 			else:
-				lcd_text = "%.1f V AC" % voltage if voltage_contacts_valid else "--- V AC"
+				lcd_text = "%.1f V AC" % absf(voltage) if voltage_contacts_valid else "--- V AC"
 		Mode.DC_VOLTAGE:
 			lcd_text = (
 				_instrument_fault_text()
@@ -248,6 +278,15 @@ func _update_reading() -> void:
 	if lcd_label != null:
 		lcd_label.text = lcd_text
 		lcd_label.add_theme_color_override("font_color", _reading_color(voltage, voltage_contacts_valid, voltage_mode))
+	if contacts_valid and mode != Mode.OFF:
+		var log_signature := "%d:%d:%d:%s" % [
+			_red_source.get_instance_id(), _black_ground_point.get_instance_id(), mode, lcd_text
+		]
+		if log_signature != _log_signature:
+			_log_signature = log_signature
+			measurement_taken.emit(_red_source, _black_ground_point, _mode_name(), lcd_text.replace("\n", " "))
+	else:
+		_log_signature = ""
 	reading_changed.emit(
 		voltage if voltage_mode and voltage_contacts_valid else 0.0,
 		voltage_mode and voltage_contacts_valid
@@ -339,9 +378,9 @@ func _is_voltage_pair_valid() -> bool:
 	var black_is_ground := _black_ground_point.is_in_group(&"ground_point")
 	var is_phase_to_phase := (
 		_red_source.is_in_group(&"voltage_source")
-		and _red_source.has_meta(&"phase_id")
+		and not _line_of(_red_source).is_empty()
 		and _black_ground_point.is_in_group(&"voltage_source")
-		and _black_ground_point.has_meta(&"phase_id")
+		and not _line_of(_black_ground_point).is_empty()
 	)
 	return red_is_source and (black_is_ground or is_phase_to_phase) and not _red_source.is_in_group(&"control_24v")
 
@@ -369,12 +408,12 @@ func _measured_voltage() -> float:
 		and _red_source.is_in_group(&"voltage_source")
 		and _black_ground_point.is_in_group(&"voltage_source")
 	):
-		var red_phase: StringName = _red_source.get_meta(&"phase_id", &"")
-		var black_phase: StringName = _black_ground_point.get_meta(&"phase_id", &"")
+		var red_phase := _line_of(_red_source)
+		var black_phase := _line_of(_black_ground_point)
 		if not red_phase.is_empty() and not black_phase.is_empty() and red_phase != black_phase:
 			var red_voltage := absf(positive_voltage)
 			var black_voltage := absf(negative_voltage)
-			return 380.0 * minf(red_voltage, black_voltage) / LIVE_VOLTAGE
+			return ScenarioGenerator.line_voltage(red_voltage, black_voltage)
 	return positive_voltage - negative_voltage
 
 func _same_electrical_net() -> bool:

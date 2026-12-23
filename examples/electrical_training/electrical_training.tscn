@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://features/vr/player/vr_player.tscn" id="1_vr_player"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/electrical_station.tscn" id="2_electrical_station"]
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/game_session.gd" id="3_game_session"]
 
 [sub_resource type="Environment" id="Environment_electrical_training"]
 background_mode = 1
@@ -49,3 +50,6 @@ position = Vector3(0, 0.02, 2.4)
 
 [node name="ElectricalStation" parent="." instance=ExtResource("2_electrical_station")]
 position = Vector3(0, 1.1, 0)
+
+[node name="GameSession" type="Node" parent="."]
+script = ExtResource("3_game_session")

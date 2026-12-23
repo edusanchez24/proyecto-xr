@@ -56,7 +56,10 @@ var _scenario_ids: Array[StringName] = [
 	&"f1_blown_live_power",
 	&"km1_welded",
 	&"floating_pe",
-	&"analog_ref_open"
+	&"analog_ref_open",
+	&"phase_loss_l2",
+	&"socket_fault",
+	&"overload_socket"
 ]
 var _scenario_index: int = 0
 var _scenario_previous_button: VRButton
@@ -417,6 +420,17 @@ func _restart_practice() -> void:
 	_exam_hidden = false
 	_exam_completed = false
 	_exam_reveal_name = ""
+	_update_tablet()
+
+## Partida nueva con semilla: reinicia la práctica y oculta qué falla salió.
+func start_seeded_practice(value: int, advanced: bool = false) -> void:
+	var scenarios := electrical.set_seed(value, &"", advanced)
+	_restart_practice()
+	electrical.apply_scenario(scenarios[0])
+	_scenario_index = _scenario_ids.find(scenarios[0])
+	_exam_hidden = scenarios[0] != &"nominal"
+	electrical.hidden_exam_scenario = scenarios[0] if _exam_hidden else &""
+	_diagnostic = "SEED %d. Inspeccione, mida y diagnostique de forma segura." % value
 	_update_tablet()
 
 func _on_power_state_changed(_is_powered: bool) -> void:

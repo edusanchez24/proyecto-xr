@@ -12,7 +12,7 @@ const STAND_EYE_HEIGHT: float = 1.65
 const CROUCH_EYE_HEIGHT: float = 0.95
 const CROUCH_TRANSITION_SPEED: float = 3.0
 const CROUCH_SPEED: float = 1.8
-const INTERACTION_HINTS: String = "WASD mover · Shift correr · C/Ctrl agacharse · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
+const INTERACTION_HINTS: String = "WASD mover · Shift correr · C/Ctrl agacharse · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · B: borne · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
 
 @export var enabled: bool = true
 
@@ -164,6 +164,10 @@ func _input(event: InputEvent) -> void:
 			KEY_F:
 				_pending_measurement = true
 				get_viewport().set_input_as_handled()
+			KEY_B:
+				if _held_item is Multimeter:
+					(_held_item as Multimeter).toggle_jack()
+				get_viewport().set_input_as_handled()
 			KEY_T:
 				_cycle_measurement_reference()
 				get_viewport().set_input_as_handled()
@@ -290,7 +294,10 @@ func _update_target_label() -> void:
 	if _held_item is Multimeter:
 		var reference := _measurement_reference()
 		var reference_name := _measurement_reference_name(reference)
-		var meter_hint := "[Espacio] Soltar · [E] Modo · [T] Referencia: %s · [F / Clic Der] Medir" % reference_name
+		var jack := (_held_item as Multimeter).active_jack
+		var meter_hint := "[Espacio] Soltar · [E] Modo · [B] Borne: %s · [T] Referencia: %s · [F / Clic Der] Medir" % [
+			"10 A ⚠" if jack == "10A" else "VΩmA", reference_name
+		]
 		prompt = meter_hint if prompt.is_empty() else prompt + "\n" + meter_hint
 	elif _held_item != null and _held_item.item_id == &"loto_lock":
 		var loto_hint := "[Espacio] Soltar · [E] Acoplar candado en SnapZone del MCCB"
@@ -339,6 +346,10 @@ func _get_target_prompt(target: Node) -> String:
 		return "[Clic Izq] " + (target as VRButton).caption
 	if target is ElectricalBreaker:
 		return "[Clic Izq] " + (target as ElectricalBreaker).get_prompt()
+	if target is Area3D and target.has_meta(&"display_name"):
+		return (
+			"[F / Clic Der] Medir " if _held_item is Multimeter or _held_item is ClampMeter else ""
+		) + str(target.get_meta(&"display_name"))
 	if target is Area3D and (target as Area3D).is_in_group(&"analog_0_10v"):
 		return "[F / Clic Der] Medir consigna analógica PLC 0–10 V" if _held_item is Multimeter else "X3 · salida analógica PLC 0–10 V"
 	if target is Area3D and (target as Area3D).is_in_group(&"voltage_source"):
@@ -489,13 +500,32 @@ func _measure_with_held_multimeter() -> void:
 	):
 		source = null
 	var reference := _measurement_reference()
-	if source != null and source.is_in_group(&"meter_proving_point"):
+	if source != null and source.has_meta(&"socket_id"):
+		reference = _socket_reference(source, reference)
+	elif source != null and source.has_meta(&"return_point"):
+		reference = source.get_meta(&"return_point") as Area3D
+	elif source != null and source.is_in_group(&"meter_proving_point"):
 		reference = _proof_return_point
 	elif source != null and source.is_in_group(&"control_24v"):
 		reference = _control_0v_point
 	elif source != null and source.is_in_group(&"analog_0_10v"):
 		reference = _control_0v_point
 	(_held_item as Multimeter).set_desktop_probe_targets(source, reference if source != null else null)
+
+## En una toma, la punta negra va a un borne de la misma toma según la referencia elegida con T.
+func _socket_reference(source: Area3D, selected: Area3D) -> Area3D:
+	var socket := source.get_parent()
+	var socket_id := String(source.get_meta(&"socket_id"))
+	var terminal := "N"
+	if selected != null:
+		if selected.get_meta(&"electrical_net", &"") == &"protective_earth":
+			terminal = "PE"
+		elif source.has_meta(&"line_id") and selected.has_meta(&"phase_id"):
+			terminal = String(selected.get_meta(&"phase_id"))
+	var reference := socket.get_node_or_null("%s_%s" % [socket_id, terminal]) as Area3D
+	if reference == source:
+		reference = socket.get_node_or_null("%s_PE" % socket_id) as Area3D
+	return reference
 
 func _cycle_measurement_reference() -> void:
 	if _measurement_references.is_empty():

@@ -497,16 +497,24 @@ func _refresh_panel() -> void:
 	if _mode_index < 0:
 		_mode_index = 0
 	var mode_text := str(electrical.control_mode).to_upper()
-	var phase_l2_voltage := 0.0 if electrical.phase_l2_open else 220.0
+	var l1 := float(electrical.get_scenario_var(&"v_l1", 220.0))
+	var l2 := 0.0 if electrical.phase_l2_open else float(electrical.get_scenario_var(&"v_l2", 220.0))
+	var l3 := float(electrical.get_scenario_var(&"v_l3", 220.0))
 	var current_a := 0.0
 	if vfd.output_frequency_hz > 0.0 and electrical.is_main_power_on:
-		current_a = 0.8 + 4.2 * vfd.output_frequency_hz / vfd.maximum_frequency_hz
+		current_a = (0.8 + 4.2 * vfd.output_frequency_hz / vfd.maximum_frequency_hz) * float(electrical.get_scenario_var(&"motor_tolerance", 1.0))
 	if operator_display != null:
 		operator_display.text = (
 			"ANALIZADOR / HMI\n"
-			+ "L1-N 220 V · L2-N %.0f V · L3-N 220 V\n" % phase_l2_voltage
-			+ "L1-L2 380 V · L2-L3 %.0f V · L1-L3 380 V\n" % (380.0 if not electrical.phase_l2_open else 220.0)
-			+ "RED 50 Hz · VFD %.1f Hz · I≈%.1f A · cosφ≈0.82\n" % [vfd.output_frequency_hz, current_a]
+			+ "L1-N %.0f V · L2-N %.0f V · L3-N %.0f V\n" % [l1, l2, l3]
+			+ "L1-L2 %.0f V · L2-L3 %.0f V · L1-L3 %.0f V\n" % [
+				ScenarioGenerator.line_voltage(l1, l2),
+				ScenarioGenerator.line_voltage(l2, l3),
+				ScenarioGenerator.line_voltage(l1, l3)
+			]
+			+ "RED %.2f Hz · VFD %.1f Hz · I≈%.1f A · cosφ≈0.82\n" % [
+				float(electrical.get_scenario_var(&"grid_frequency_hz", 50.0)), vfd.output_frequency_hz, current_a
+			]
 			+ "PLC %s · AO %.1f V · HMI %s" % [
 				mode_text,
 				vfd.frequency_hz / vfd.maximum_frequency_hz * 10.0,
@@ -543,7 +551,7 @@ func _refresh_panel() -> void:
 	_set_module_status(&"hmi_ack", electrical.last_hazard.is_empty())
 	if _motor_conductor != null:
 		_motor_conductor.set_meta(&"active_current_a", current_a)
-		_motor_conductor.set_meta(&"active_voltage", 0.0 if not electrical.is_main_power_on else 220.0)
+		_motor_conductor.set_meta(&"active_voltage", 0.0 if not electrical.is_main_power_on else l1)
 	if _encoder_status != null:
 		var encoder_material := _encoder_status.material_override as StandardMaterial3D
 		var encoder_active := vfd.output_frequency_hz > 0.0 and fmod(Time.get_ticks_msec() / 1000.0, 0.2) < 0.1

@@ -8,6 +8,7 @@ signal safety_event(reason: String, corrective_action: String)
 signal f002_activated
 signal f002_cleared
 signal state_changed
+signal scenario_applied
 
 enum F002Step { INACTIVE, SWITCH_OFF, VERIFY_ZERO, APPLY_LOTO, REARM_Q3, REMOVE_LOTO, SWITCH_ON, RESET_VFD }
 
@@ -87,6 +88,33 @@ const SCENARIOS: Dictionary[StringName, Dictionary] = {
 		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
 		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
 		&"estop_latched": false, &"vfd_analog_ref_open": true
+	},
+	&"phase_loss_l2": {
+		&"label": "Pérdida de fase L2",
+		&"v_l1": 220.0, &"v_l2": 0.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"socket_fault": {
+		&"label": "Falla en toma T-03",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
+	},
+	&"overload_socket": {
+		&"label": "Sobrecarga de enchufes",
+		&"v_l1": 220.0, &"v_l2": 220.0, &"v_l3": 220.0,
+		&"pe_connected": true, &"fuse_f1_blown": false, &"km1_welded": false,
+		&"q3_tripped": false, &"f002_active": false, &"winding_fault": "none",
+		&"probe_red_damaged": false, &"meter_fuse_10a_blown": false,
+		&"active_jack": "VOhm", &"loto_padlock_on": false, &"loto_tag_on": false,
+		&"estop_latched": false, &"vfd_analog_ref_open": false
 	}
 }
 
@@ -94,6 +122,8 @@ var scenario_vars: Dictionary[StringName, Variant] = {}
 var scenario_name: StringName = &"nominal"
 var random_exam_active: bool = false
 var hidden_exam_scenario: StringName = &""
+var seed_value: int = 0
+var _seed_vars: Dictionary[StringName, Variant] = {}
 
 @onready var mccb: ElectricalBreaker = get_parent().get_node_or_null("MCCB") as ElectricalBreaker
 @onready var breaker_q1: ElectricalBreaker = get_parent().get_node_or_null("Q1") as ElectricalBreaker
@@ -161,6 +191,7 @@ func _ready() -> void:
 		multimeter.reading_changed.connect(_on_meter_reading)
 		multimeter.live_phase_contact.connect(_on_live_phase_contact)
 		multimeter.phase_measurement_validated.connect(_on_phase_measurement_validated)
+		multimeter.short_circuit.connect(_on_short_circuit)
 	if vfd_controller != null:
 		vfd_controller.system_controller = self
 		vfd_controller.running_changed.connect(_on_vfd_running_changed)
@@ -323,7 +354,20 @@ func _on_loto_body_exited(body: Node3D) -> void:
 	_sync_vfd_supply()
 	state_changed.emit()
 
+## Cortocircuito en el tablero. Las tomas de la sala las protege SocketBench (Q4).
+func _on_short_circuit(red: Area3D, _black: Area3D) -> void:
+	if red.has_meta(&"sanctioned_live"):
+		return
+	if mccb != null:
+		mccb.set_state(ElectricalBreaker.State.OFF)
+	trigger_hazard(
+		"CORTOCIRCUITO: borne 10 A conectado en paralelo a un punto energizado del tablero.",
+		"Pase la punta roja al borne VΩmA antes de medir tensión; luego revise y reponga el MCCB."
+	)
+
 func _on_meter_reading(reading: float, grounded: bool) -> void:
+	if multimeter != null and multimeter.is_on_sanctioned_point():
+		return
 	if not grounded or absf(reading) > 0.1:
 		if absf(reading) > LIVE_VOLTAGE_THRESHOLD and not is_loto_locked and not _unsafe_touch_reported:
 			_unsafe_touch_reported = true
@@ -367,7 +411,7 @@ func _on_live_phase_contact(voltage: float) -> void:
 		)
 
 func _update_voltage_points() -> void:
-	var voltage := LIVE_VOLTAGE if is_main_power_on else 0.0
+	var voltage := float(scenario_vars.get(&"v_l1", LIVE_VOLTAGE)) if is_main_power_on else 0.0
 	var l1_voltage := float(scenario_vars.get(&"v_l1", 220.0)) if is_main_power_on else 0.0
 	var l2_voltage := float(scenario_vars.get(&"v_l2", 220.0)) if is_main_power_on and not phase_l2_open else 0.0
 	var l3_voltage := float(scenario_vars.get(&"v_l3", 220.0)) if is_main_power_on else 0.0
@@ -412,7 +456,7 @@ func _update_voltage_points() -> void:
 				&"L2": point_voltage = l2_voltage
 				&"L3": point_voltage = l3_voltage
 		if point.is_in_group(&"plc_digital_enable"):
-			point_voltage = 24.0 if plc_enabled and _control_voltage() > 0.0 else 0.0
+			point_voltage = _control_voltage() if plc_enabled and _control_voltage() > 0.0 else 0.0
 		elif point.is_in_group(&"control_24v_source"):
 			point_voltage = _control_source_voltage()
 		elif point.is_in_group(&"control_24v_protected"):
@@ -430,7 +474,7 @@ func _update_voltage_points() -> void:
 			)
 		if point.is_in_group(&"vfd_output"):
 			point_voltage = (
-				220.0
+				l1_voltage
 				if is_main_power_on and (_breaker_is_on(breaker_q3) or km1_welded) and not phase_l2_open
 				else 0.0
 			)
@@ -456,7 +500,48 @@ func apply_scenario(scenario_id: StringName) -> void:
 	scenario_vars.clear()
 	for key: StringName in SCENARIOS[scenario_id]:
 		scenario_vars[key] = SCENARIOS[scenario_id][key]
+	_overlay_seed_vars(scenario_id)
+	if multimeter != null:
+		multimeter.active_jack = str(scenario_vars.get(&"active_jack", "VOhm"))
+	if bool(scenario_vars.get(&"f002_active", false)):
+		f002_step = F002Step.SWITCH_OFF
+		active_fault_scenario = &"f002"
 	recalculate_electrical_state()
+	scenario_applied.emit()
+
+## Fija la partida: la misma semilla produce las mismas tensiones, tomas, cargas y falla.
+func set_seed(value: int, scenario_id: StringName = &"", advanced: bool = false) -> Array[StringName]:
+	seed_value = value
+	_seed_vars = ScenarioGenerator.generate(value, scenario_id, advanced)
+	return _seed_vars[&"scenarios"]
+
+## Aplica una partida completa (la práctica debe reiniciarse antes).
+func start_game(value: int, scenario_id: StringName = &"", advanced: bool = false) -> void:
+	var scenarios := set_seed(value, scenario_id, advanced)
+	apply_scenario(scenarios[0])
+
+func _overlay_seed_vars(scenario_id: StringName) -> void:
+	scenario_vars.merge(ScenarioGenerator.nominal_values(), true)
+	if _seed_vars.is_empty():
+		if scenario_id == &"socket_fault":
+			(scenario_vars[&"sockets"] as Dictionary)[&"T-03"] = &"reversed_polarity"
+		elif scenario_id == &"overload_socket":
+			(scenario_vars[&"loads"] as Dictionary)[&"T-02"] = &"heater"
+			(scenario_vars[&"loads"] as Dictionary)[&"T-04"] = &"heater"
+		return
+	# Otro escenario usa los datos de la misma semilla sin pisar la partida guardada.
+	var data := _seed_vars
+	if not (data[&"scenarios"] as Array).has(scenario_id):
+		data = ScenarioGenerator.generate(seed_value, scenario_id)
+	var scenarios: Array = data[&"scenarios"]
+	for extra: StringName in scenarios:
+		if extra == scenario_id or not SCENARIOS.has(extra):
+			continue
+		# Modo avanzado: se suman solo las diferencias de la segunda falla.
+		for key: StringName in SCENARIOS[extra]:
+			if key != &"label" and SCENARIOS[extra][key] != SCENARIOS[&"nominal"][key]:
+				scenario_vars[key] = SCENARIOS[extra][key]
+	scenario_vars.merge(data.duplicate(true), true)
 
 func apply_random_failure_exam() -> StringName:
 	var failures: Array[StringName] = [
@@ -496,7 +581,6 @@ func recalculate_electrical_state() -> void:
 	if multimeter != null:
 		multimeter.probe_red_damaged = bool(scenario_vars.get(&"probe_red_damaged", false))
 		multimeter.meter_fuse_10a_blown = bool(scenario_vars.get(&"meter_fuse_10a_blown", false))
-		multimeter.active_jack = str(scenario_vars.get(&"active_jack", "VOhm"))
 		multimeter.update_instrument_integrity()
 	if mccb != null:
 		mccb.set_locked(is_loto_locked)
@@ -804,7 +888,7 @@ func activate_f002() -> void:
 	state_changed.emit()
 
 func get_voltage_at_test_point() -> float:
-	return LIVE_VOLTAGE if is_main_power_on else 0.0
+	return float(scenario_vars.get(&"v_l1", LIVE_VOLTAGE)) if is_main_power_on else 0.0
 
 func set_fault_scenario(scenario: StringName) -> void:
 	if scenario == active_fault_scenario:
@@ -862,7 +946,7 @@ func _clear_fault_state() -> void:
 		f002_cleared.emit()
 
 func _control_source_voltage() -> float:
-	return 24.0 if is_main_power_on and _breaker_is_on(breaker_q1) else 0.0
+	return float(scenario_vars.get(&"v_control_dc", 24.0)) if is_main_power_on and _breaker_is_on(breaker_q1) else 0.0
 
 func _control_protected_voltage() -> float:
 	return _control_source_voltage() if not f1_open else 0.0

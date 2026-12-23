@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://bo0g7wcuwmp5d" path="res://features/vr/interaction/electrical/workshop_enhancements.gd" id="11_workshop"]
 [ext_resource type="Script" uid="uid://ctsscl03lgyrh" path="res://features/vr/interaction/electrical/industrial_panel_components.gd" id="12_industrial_panel"]
 [ext_resource type="PackedScene" path="res://features/vr/interaction/electrical/clamp_meter.tscn" id="13_clamp_meter"]
+[ext_resource type="Script" path="res://features/vr/interaction/electrical/socket_bench.gd" id="16_socket_bench"]
 
 [sub_resource type="StandardMaterial3D" id="PanelMaterial"]
 resource_local_to_scene = true
@@ -1217,6 +1218,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.35, -0.08, 0.55)
 
 [node name="WorkshopEnhancements" type="Node3D" parent="." unique_id=1948500265]
 script = ExtResource("11_workshop")
+
+[node name="SocketBench" type="Node3D" parent="."]
+position = Vector3(-3.5, -1.1, 0)
+script = ExtResource("16_socket_bench")
 
 [node name="DesktopFPSPlayer" type="CharacterBody3D" parent="." unique_id=788161393]
 transform = Transform3D(0.8253356, 0, 0.5646425, 0, 1, 0, -0.5646425, 0, 0.8253356, 1.2, -1.1, 1.8)
