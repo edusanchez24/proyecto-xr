@@ -555,7 +555,7 @@ func run_checks() -> void:
 	check(desktop_player.get_node_or_null("Camera3D/ShapeCast3D") is ShapeCast3D, "Desktop aim includes a volumetric fallback cast")
 	check(desktop_camera.current, "Desktop station selects its FPS camera without OpenXR")
 	check(absf(desktop_camera.global_position.y - 1.65) < 0.05, "Desktop FPS camera starts at eye height")
-	check(absf(desktop_player.global_position.z - 1.8) < 0.01, "Desktop FPS player spawns in front of the cabinet")
+	check(absf(desktop_player.global_position.z - 2.2) < 0.01, "Desktop FPS player spawns in front of the cabinet")
 	desktop_station.queue_free()
 	await process_frame
 	if failures.is_empty():

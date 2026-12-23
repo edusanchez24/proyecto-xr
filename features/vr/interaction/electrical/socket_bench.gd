@@ -205,6 +205,9 @@ func _build_q4() -> void:
 	add_child(state)
 	q4.state_label = state
 	add_child(q4)
+	var handle := StandardMaterial3D.new()
+	handle.albedo_color = Color(0.08, 0.09, 0.1)
+	(q4.get_node("Visual") as MeshInstance3D).material_override = handle
 	q4.state_changed.connect(_on_q4_state_changed)
 	q4.rearm_requested.connect(_on_q4_rearm_requested)
 	_add_label(self, Q4_POSITION + Vector3(0.0, -0.2, 0.0), "Q4 · ENCHUFES", 18)

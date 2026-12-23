@@ -12,7 +12,7 @@ const STAND_EYE_HEIGHT: float = 1.65
 const CROUCH_EYE_HEIGHT: float = 0.95
 const CROUCH_TRANSITION_SPEED: float = 3.0
 const CROUCH_SPEED: float = 1.8
-const INTERACTION_HINTS: String = "WASD mover · Shift correr · C/Ctrl agacharse · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · B: borne · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
+const INTERACTION_HINTS: String = "WASD mover · Shift correr · C/Ctrl agacharse · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · B: borne · R: reubicar · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
 
 @export var enabled: bool = true
 
@@ -63,6 +63,10 @@ func _ready() -> void:
 	aim_ray.collide_with_bodies = true
 	aim_ray.collide_with_areas = true
 	aim_shape_cast.add_exception(self)
+	# La zona de acople del candado es invisible y no debe tapar al MCCB.
+	if loto_receiver != null:
+		aim_ray.add_exception(loto_receiver)
+		aim_shape_cast.add_exception(loto_receiver)
 	aim_shape_cast.collide_with_bodies = true
 	aim_shape_cast.collide_with_areas = true
 	# Los puntos de medición se agregan diferidos; se cachean después de ellos.
@@ -164,6 +168,9 @@ func _input(event: InputEvent) -> void:
 			KEY_F:
 				_pending_measurement = true
 				get_viewport().set_input_as_handled()
+			KEY_R:
+				_return_to_spawn()
+				get_viewport().set_input_as_handled()
 			KEY_B:
 				if _held_item is Multimeter:
 					(_held_item as Multimeter).toggle_jack()
@@ -190,6 +197,16 @@ func _input(event: InputEvent) -> void:
 		elif mouse_event.button_index == MOUSE_BUTTON_RIGHT:
 			_pending_measurement = true
 			get_viewport().set_input_as_handled()
+
+## Vuelve frente al tablero si el jugador queda mal ubicado.
+func _return_to_spawn() -> void:
+	global_position = _spawn_position
+	velocity = Vector3.ZERO
+	_yaw = 0.0
+	_pitch = INITIAL_PITCH
+	rotation.y = _yaw
+	fps_camera.rotation.x = _pitch
+	reset_physics_interpolation()
 
 func _is_openxr_active() -> bool:
 	return XRServer.primary_interface != null and XRServer.primary_interface.is_initialized()

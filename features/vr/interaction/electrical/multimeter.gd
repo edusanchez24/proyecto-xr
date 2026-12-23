@@ -50,6 +50,8 @@ var _black_cable_material: StandardMaterial3D
 var _selector_tween: Tween
 var _last_measurement_signature: String = ""
 var _short_signature: String = ""
+## Las puntas en reposo acompañan el tamaño del instrumento.
+var probe_rest_scale: float = 1.0
 var _log_signature: String = ""
 var _voltage_port_material: StandardMaterial3D
 var _current_port_material: StandardMaterial3D
@@ -201,9 +203,9 @@ func clear_desktop_probe_targets() -> void:
 	positive_voltage = 0.0
 	negative_voltage = 0.0
 	if red_probe_tip != null:
-		red_probe_tip.position = Vector3(-0.2, -0.4, 0.0)
+		red_probe_tip.position = Vector3(-0.2, -0.4, 0.0) * probe_rest_scale
 	if black_probe_tip != null:
-		black_probe_tip.position = Vector3(0.2, -0.4, 0.0)
+		black_probe_tip.position = Vector3(0.2, -0.4, 0.0) * probe_rest_scale
 	_update_reading()
 
 func _update_reading() -> void:
