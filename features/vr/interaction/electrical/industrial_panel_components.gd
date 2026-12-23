@@ -75,8 +75,8 @@ func _ready() -> void:
 	_build_motor_conductor()
 	_build_encoder()
 	electrical.state_changed.connect(_refresh_panel)
-	vfd.frequency_changed.connect(_refresh_panel)
-	vfd.running_changed.connect(_refresh_panel)
+	vfd.frequency_changed.connect(_refresh_panel.unbind(1))
+	vfd.running_changed.connect(_refresh_panel.unbind(1))
 	_refresh_panel()
 
 func _process(delta: float) -> void:
@@ -347,7 +347,7 @@ func _add_test_point(
 	label.pixel_size = 0.0012
 	label.outline_size = 2
 	point.add_child(label)
-	get_parent().add_child(point)
+	get_parent().add_child.call_deferred(point)
 	electrical.register_external_test_point(point)
 
 func _build_motor_conductor() -> void:
@@ -372,7 +372,7 @@ func _build_motor_conductor() -> void:
 	sensor_shape.size = Vector3(0.3, 0.18, 0.18)
 	sensor.shape = sensor_shape
 	_motor_conductor.add_child(sensor)
-	get_parent().add_child(_motor_conductor)
+	get_parent().add_child.call_deferred(_motor_conductor)
 
 func _build_auxiliary_hardware() -> void:
 	_add_box(get_parent(), "PowerSupply24V", Vector3(1.52, -0.72, 0.18), Vector3(0.2, 0.22, 0.14), Color(0.1, 0.17, 0.22), 0.48, 0.5)
@@ -387,7 +387,7 @@ func _build_auxiliary_hardware() -> void:
 	var supply_led_material := _material(Color(0.12, 0.9, 0.3), 0.0, 0.38)
 	supply_led_material.emission_enabled = true
 	_supply_status.material_override = supply_led_material
-	get_parent().add_child(_supply_status)
+	get_parent().add_child.call_deferred(_supply_status)
 
 	_add_box(get_parent(), "EthernetSwitchHousing", Vector3(3.0, -0.45, 0.18), Vector3(0.32, 0.27, 0.13), Color(0.075, 0.11, 0.14), 0.38, 0.48)
 	_add_label("EthernetSwitchLabel", Vector3(3.0, -0.24, 0.27), "SW1 · ETHERNET", 10)
@@ -399,7 +399,7 @@ func _build_auxiliary_hardware() -> void:
 		port_mesh.size = Vector3(0.06, 0.08, 0.025)
 		port.mesh = port_mesh
 		port.material_override = _material(Color(0.015, 0.025, 0.03), 0.16, 0.52)
-		get_parent().add_child(port)
+		get_parent().add_child.call_deferred(port)
 
 func _build_encoder() -> void:
 	_add_box(get_parent(), "EncoderMount", Vector3(3.72, -0.62, 0.65), Vector3(0.16, 0.16, 0.18), Color(0.18, 0.22, 0.24), 0.6, 0.4)
@@ -415,7 +415,7 @@ func _build_encoder() -> void:
 	var led_material := _material(Color(0.18, 0.2, 0.2), 0.0, 0.4)
 	led_material.emission_enabled = true
 	_encoder_status.material_override = led_material
-	get_parent().add_child(_encoder_status)
+	get_parent().add_child.call_deferred(_encoder_status)
 
 func _on_component_activated(action: StringName) -> void:
 	match action:
@@ -602,7 +602,11 @@ func _add_box(
 	mesh.size = size
 	visual.mesh = mesh
 	visual.material_override = _material(color, metallic, roughness)
-	parent.add_child(visual)
+	if parent == get_parent():
+		# El padre aún está montando sus hijos durante _ready().
+		parent.add_child.call_deferred(visual)
+	else:
+		parent.add_child(visual)
 	return visual
 
 func _add_label(node_name: String, label_position: Vector3, text: String, size: int) -> Label3D:

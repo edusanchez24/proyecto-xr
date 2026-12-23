@@ -3,11 +3,16 @@ extends CharacterBody3D
 
 const WALK_SPEED: float = 3.5
 const SPRINT_SPEED: float = 6.5
-const VERTICAL_SPEED: float = 2.5
+const GRAVITY: float = 9.8
 const MOUSE_SENSITIVITY: float = 0.002
 const MAX_PITCH: float = 1.4
-const INITIAL_PITCH: float = 0.0
-const INTERACTION_HINTS: String = "WASD mover · Shift rápido · Espacio subir · C bajar · Clic izq.: capturar/girar o accionar\nE: modo / LOTO · T: referencia de medida · F o clic der.: medir · G: tomar/soltar · COM negra, VΩ roja · Esc: cursor"
+const FALL_RECOVERY_DISTANCE: float = 4.0
+const INITIAL_PITCH: float = -0.3
+const STAND_EYE_HEIGHT: float = 1.65
+const CROUCH_EYE_HEIGHT: float = 0.95
+const CROUCH_TRANSITION_SPEED: float = 3.0
+const CROUCH_SPEED: float = 1.8
+const INTERACTION_HINTS: String = "WASD mover · Shift correr · C/Ctrl agacharse · Clic izq.: accionar · Espacio: tomar/soltar instrumento apuntado\nE: modo / LOTO · T: referencia de medida · F o clic der.: medir · COM negra, VΩ roja; 10 A nunca en paralelo · Esc: cursor"
 
 @export var enabled: bool = true
 
@@ -50,10 +55,8 @@ func _ready() -> void:
 		return
 
 	_desktop_active = true
-	global_position = Vector3(0.0, 1.6, 2.2)
 	_spawn_position = global_position
-	_yaw = 0.0
-	rotation.y = _yaw
+	_yaw = rotation.y
 	_pitch = INITIAL_PITCH
 	fps_camera.rotation.x = _pitch
 	aim_ray.add_exception(self)
@@ -62,10 +65,13 @@ func _ready() -> void:
 	aim_shape_cast.add_exception(self)
 	aim_shape_cast.collide_with_bodies = true
 	aim_shape_cast.collide_with_areas = true
-	_cache_ground_point()
+	# Los puntos de medición se agregan diferidos; se cachean después de ellos.
+	_cache_ground_point.call_deferred()
 	_create_hud()
 	_disable_legacy_desktop_player()
 	_make_fps_camera_current()
+	if DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _process(_delta: float) -> void:
 	if not _desktop_active:
@@ -84,6 +90,12 @@ func _physics_process(delta: float) -> void:
 	if not _desktop_active:
 		return
 
+	var crouching := Input.is_key_pressed(KEY_C) or Input.is_key_pressed(KEY_CTRL)
+	fps_camera.position.y = move_toward(
+		fps_camera.position.y,
+		CROUCH_EYE_HEIGHT if crouching else STAND_EYE_HEIGHT,
+		CROUCH_TRANSITION_SPEED * delta
+	)
 	_update_held_item_transform()
 	var input_vector := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A):
@@ -91,33 +103,26 @@ func _physics_process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D):
 		input_vector.x += 1.0
 	if Input.is_key_pressed(KEY_W):
-		input_vector.y += 1.0
-	if Input.is_key_pressed(KEY_S):
 		input_vector.y -= 1.0
+	if Input.is_key_pressed(KEY_S):
+		input_vector.y += 1.0
 	input_vector = input_vector.normalized()
 
-	var camera_forward := -fps_camera.global_transform.basis.z
-	camera_forward.y = 0.0
-	camera_forward = camera_forward.normalized()
-	var camera_right := fps_camera.global_transform.basis.x
-	camera_right.y = 0.0
-	camera_right = camera_right.normalized()
+	var move_direction := (global_transform.basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
 	var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
-	var target_horizontal := (
-		camera_right * input_vector.x
-		+ camera_forward * input_vector.y
-	) * speed
-
-	var vertical_direction := 0.0
-	if Input.is_key_pressed(KEY_SPACE):
-		vertical_direction += 1.0
-	if Input.is_key_pressed(KEY_C):
-		vertical_direction -= 1.0
-	var target_vertical := vertical_direction * VERTICAL_SPEED
-	velocity.x = target_horizontal.x
-	velocity.z = target_horizontal.z
-	velocity.y = move_toward(velocity.y, target_vertical, VERTICAL_SPEED * 8.0 * delta)
-	global_position += velocity * delta
+	if crouching:
+		speed = CROUCH_SPEED
+	velocity.x = move_direction.x * speed
+	velocity.z = move_direction.z * speed
+	if is_on_floor():
+		velocity.y = 0.0
+	else:
+		velocity.y -= GRAVITY * delta
+	move_and_slide()
+	if global_position.y < _spawn_position.y - FALL_RECOVERY_DISTANCE:
+		global_position = _spawn_position
+		velocity = Vector3.ZERO
+		reset_physics_interpolation()
 
 	aim_ray.force_raycast_update()
 	aim_shape_cast.force_shapecast_update()
@@ -153,7 +158,7 @@ func _input(event: InputEvent) -> void:
 			KEY_E:
 				_pending_mode = true
 				get_viewport().set_input_as_handled()
-			KEY_G:
+			KEY_SPACE:
 				_pending_grab = true
 				get_viewport().set_input_as_handled()
 			KEY_F:

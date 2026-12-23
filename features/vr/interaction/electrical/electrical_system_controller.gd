@@ -369,7 +369,7 @@ func _on_live_phase_contact(voltage: float) -> void:
 func _update_voltage_points() -> void:
 	var voltage := LIVE_VOLTAGE if is_main_power_on else 0.0
 	var l1_voltage := float(scenario_vars.get(&"v_l1", 220.0)) if is_main_power_on else 0.0
-	var l2_voltage := float(scenario_vars.get(&"v_l2", 220.0)) if is_main_power_on else 0.0
+	var l2_voltage := float(scenario_vars.get(&"v_l2", 220.0)) if is_main_power_on and not phase_l2_open else 0.0
 	var l3_voltage := float(scenario_vars.get(&"v_l3", 220.0)) if is_main_power_on else 0.0
 	var pe_connected := bool(scenario_vars.get(&"pe_connected", true))
 	var km1_welded := bool(scenario_vars.get(&"km1_welded", false))
@@ -683,7 +683,7 @@ func _add_measurement_point(
 	label.pixel_size = 0.0015
 	point.add_child(label)
 
-	get_parent().add_child(point)
+	get_parent().add_child.call_deferred(point)
 	_dynamic_test_points.append(point)
 	return point
 

@@ -1,6 +1,6 @@
 class_name Multimeter
 extends VRGrabbable
-const LIVE_VOLTAGE := 220.0
+const LIVE_VOLTAGE: float = 220.0
 
 signal reading_changed(reading: float, grounded: bool)
 signal live_phase_contact(voltage: float)
@@ -418,8 +418,8 @@ func _component_is_open() -> bool:
 func _diode_is_forward_biased() -> bool:
 	if not _same_tested_component():
 		return false
-	var red_is_anode = _red_source.get_meta(&"diode_terminal", &"") == &"anode"
-	var black_is_cathode = _black_ground_point.get_meta(&"diode_terminal", &"") == &"cathode"
+	var red_is_anode: bool = _red_source.get_meta(&"diode_terminal", &"") == &"anode"
+	var black_is_cathode: bool = _black_ground_point.get_meta(&"diode_terminal", &"") == &"cathode"
 	return red_is_anode and black_is_cathode
 
 func _diode_reading_text() -> String:

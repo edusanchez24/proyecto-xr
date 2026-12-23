@@ -117,12 +117,12 @@ func _build_tablet() -> void:
 	table_box.size = table_mesh.size
 	table_shape.shape = table_box
 	table.add_child(table_shape)
-	get_parent().add_child(table)
+	get_parent().add_child.call_deferred(table)
 
 	var tablet := Node3D.new()
 	tablet.name = "WorkshopTablet"
 	tablet.position = Vector3(5.0, 0.4, 0.5)
-	get_parent().add_child(tablet)
+	get_parent().add_child.call_deferred(tablet)
 	var panel := StaticBody3D.new()
 	panel.name = "TabletPanel"
 	panel.collision_layer = 1
